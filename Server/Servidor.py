@@ -70,14 +70,33 @@ def servidor_login():
             data = conn.recv(1024).decode('utf-8').strip()
             comando, separador, credenciais = data.partition(":")
             nome, separador_nome, senha = credenciais.partition(":")
-            if comando != "LOGIN" or not separador or not separador_nome or not nome or not senha:
-                conn.sendall(b"LOGIN_INVALIDO")
+            credenciais_validas = (
+                separador
+                and separador_nome
+                and nome
+                and senha
+                and len(nome) <= 20
+                and ":" not in nome
+                and len(senha.encode('utf-8')) <= 72
+            )
+            if comando not in ("LOGIN", "REGISTER") or not credenciais_validas:
+                resposta = "REGISTER_INVALIDO" if comando == "REGISTER" else "LOGIN_INVALIDO"
+                conn.sendall(resposta.encode('utf-8'))
                 continue
             try:
+                if comando == "REGISTER":
+                    if Banco.buscar_usuario(nome):
+                        conn.sendall(b"REGISTER_EXISTE")
+                    elif Banco.cadastrar_usuario(nome, senha):
+                        conn.sendall(b"REGISTER_OK")
+                    else:
+                        conn.sendall(b"REGISTER_ERRO")
+                    continue
+
                 login_valido = Banco.verificar_login(nome, senha)
             except Error as e:
                 print(f"Erro ao verificar login: {e}")
-                conn.sendall(b"LOGIN_ERRO")
+                conn.sendall(b"REGISTER_ERRO" if comando == "REGISTER" else b"LOGIN_ERRO")
                 continue
             if not login_valido:
                 conn.sendall(b"LOGIN_NEGADO")

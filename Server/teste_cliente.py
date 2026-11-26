@@ -42,6 +42,10 @@ class TesteServidor:
             raise AssertionError("O servidor respondeu LOGIN_OK sem token.")
         return token
 
+    def registrar(self, nome, senha):
+        resposta = self.tcp(f"REGISTER:{nome}:{senha}")
+        self.verificar(resposta == "REGISTER_OK", f"cadastro TCP cria a conta (servidor respondeu {resposta!r})")
+
     def novo_udp(self):
         cliente = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         cliente.settimeout(self.timeout)
@@ -98,6 +102,10 @@ class TesteServidor:
         ]
 
     def testar_login(self, nome, senha):
+        self.registrar(nome, senha)
+        resposta = self.tcp(f"REGISTER:{nome}:{senha}")
+        self.verificar(resposta == "REGISTER_EXISTE", "cadastro duplicado é recusado")
+
         resposta = self.tcp("LOGIN")
         self.verificar(resposta == "LOGIN_INVALIDO", "login TCP com formato inválido é recusado")
 
@@ -253,13 +261,16 @@ def main():
     parser.add_argument("--host", default="127.0.0.1", help="Endereço do servidor (padrão: 127.0.0.1)")
     parser.add_argument("--tcp-port", type=int, default=5006)
     parser.add_argument("--udp-port", type=int, default=5005)
-    parser.add_argument("--user", required=True, help="Nome de uma conta já cadastrada no banco")
+    parser.add_argument("--user", help="Nome novo para a conta de teste (gerado automaticamente se omitido)")
     parser.add_argument("--limit", type=int, default=50, help="Limite configurado no servidor (padrão: 50)")
     parser.add_argument("--timeout", type=float, default=3.0, help="Timeout de rede em segundos")
     args = parser.parse_args()
 
     if args.limit < 1:
         parser.error("--limit precisa ser pelo menos 1")
+    if args.user is None:
+        args.user = f"teste_{secrets.token_hex(6)}"
+        print(f"Conta de teste: {args.user}")
 
     senha = getpass.getpass("Senha da conta: ")
     teste = TesteServidor(args.host, args.tcp_port, args.udp_port, args.timeout)

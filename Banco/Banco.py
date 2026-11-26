@@ -37,30 +37,34 @@ def buscar_usuario(nome):
 def cadastrar_usuario(nome, senha, pontos=0, vitorias=0, derrotas=0, kills=0):
     if buscar_usuario(nome):
         print(f"O usuário '{nome}' já existe no banco de dados!")
-        return
+        return False
 
     conexao = criar_conexao()
-    if conexao:
-        try:
-            
-            senha_bytes = senha.encode('utf-8')
-            salt = bcrypt.gensalt()
-            senha_criptografada = bcrypt.hashpw(senha_bytes, salt)
+    if conexao is None:
+        return False
+    cursor = None
+    try:
+        senha_bytes = senha.encode('utf-8')
+        salt = bcrypt.gensalt()
+        senha_criptografada = bcrypt.hashpw(senha_bytes, salt)
 
-            cursor = conexao.cursor()
-            comando_sql = """
-                INSERT INTO dados_cadastro (nome, senha, pontos, vitorias, derrotas, kills) 
-                VALUES (%s, %s, %s, %s, %s, %s)
-            """
-            valores = (nome, senha_criptografada.decode('utf-8'), pontos, vitorias, derrotas, kills)
-            cursor.execute(comando_sql, valores)
-            conexao.commit()
-            print("Usuário cadastrado com sucesso e senha criptografada!")
-        except Error as e:
-            print(f"Erro ao cadastrar usuário: {e}")
-        finally:
+        cursor = conexao.cursor()
+        comando_sql = """
+            INSERT INTO dados_cadastro (nome, senha, pontos, vitorias, derrotas, kills)
+            VALUES (%s, %s, %s, %s, %s, %s)
+        """
+        valores = (nome, senha_criptografada.decode('utf-8'), pontos, vitorias, derrotas, kills)
+        cursor.execute(comando_sql, valores)
+        conexao.commit()
+        print("Usuário cadastrado com sucesso e senha criptografada!")
+        return True
+    except Error as e:
+        print(f"Erro ao cadastrar usuário: {e}")
+        return False
+    finally:
+        if cursor is not None:
             cursor.close()
-            conexao.close()
+        conexao.close()
 
 
 def verificar_login(nome, senha):
