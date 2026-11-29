@@ -1,6 +1,7 @@
 import mysql.connector 
 from mysql.connector import Error
 import bcrypt
+import bcrypt
 
 def criar_conexao():
     try:
@@ -14,6 +15,16 @@ def criar_conexao():
             return conexao
     except Error as e:
         print(f"Erro ao conectar ao banco de dados: {e}")
+    return None
+
+
+def buscar_usuario(nome):
+    conexao = criar_conexao()
+    if conexao:
+        try:
+            return conexao
+        except Error as e:
+            print(f"Erro ao conectar ao banco de dados: {e}")
     return None
 
 
@@ -148,7 +159,21 @@ def registrar_derrota(nome):
             conexao.close()
 
 
+
 if __name__ == "__main__":
+    print("--- Testando Sistema do Jogo ---")
+    escolha = input("Deseja (1) Cadastrar ou (2) Logar? Digite 1 ou 2: ")
+    
+    if escolha == "1":
+        n = input("Nome: ")
+        s = input("Senha: ")
+        cadastrar_usuario(n, s)
+    elif escolha == "2":
+        n = input("Nome: ")
+        s = input("Senha: ")
+        if verificar_login(n, s):
+            registrar_kill(n)
+            adicionar_pontos(n, 100)
     print("--- Testando Sistema do Jogo ---")
     escolha = input("Deseja (1) Cadastrar ou (2) Logar? Digite 1 ou 2: ")
     

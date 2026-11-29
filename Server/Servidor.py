@@ -14,7 +14,8 @@ PORT_TCP = 5006
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind((HOST, PORT_UDP))
 print(f"Rodando na porta {PORT_UDP}...")  
-     
+
+I1, I2, I3, I4, I5, I6, I7, I8, I9 = False    
 gamers = {}
 tokens_ativos = {}
 tokens_pendentes = {}
