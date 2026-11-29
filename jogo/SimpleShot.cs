@@ -103,6 +103,7 @@ class Player : Cubo
     public Vector3 cord_de_fim;
 
     public bool ini;
+    public int id;
 
     public bool atirando = false;
     public float munição = 3;
@@ -414,7 +415,7 @@ public record struct TextBox(Vector2 pos)
 }
 class SimpleShot
 {
-    static Player jojo = new(new Vector3(145.0f, 40f, 171.0f), 3,false);
+    static Player jojo = new(new(70.0f, 1f, 70), 3,false);
 
     static void Main()
     {
@@ -491,6 +492,11 @@ class SimpleShot
             new(new(0f,10.3f,252f),new(1f,20.4f,135.75f),2),
             new(new(0,10.3f,-105f),new(1f,20.4f,135.75f),2),
             new(new(0f,10.3f,-252f),new(1f,20.4f,135.75f),2),
+
+            new(new(320.5f, 15f, 0f), new(1f, 30f, 642f), 2),
+            new(new(-320.5f, 15f, 0f), new(1f, 30f, 642f), 2),
+            new(new(0f, 15f, 320.5f), new(642f, 30f, 1f), 2),
+            new(new(0f, 15f, -320.5f), new(642f, 30f, 1f), 2),
 
             // centro - -
             new(new(-160.0f, 2.7f, -160.0f),new(2.3f, 5.2f, 2.3f),3),
@@ -607,10 +613,19 @@ class SimpleShot
 
         List<Item> orbs = [
             new(new(-68.0f, 62.5f, 68.0f),Tipo.HP),
+
             new(new(252f,22.3f,0),Tipo.Tiro),
             new(new(-152f,22.3f,0),Tipo.Tiro),
+
             new(new(0f,22.3f,-252f),Tipo.HP),
             new(new(0,22.3f,152f),Tipo.HP),
+
+            new(new(-160.0f, 6.4f, -160.0f),Tipo.HP),
+
+            new(new(-160.0f, 6.4f, 160.0f),Tipo.Tiro),
+
+            new(new(129.0f, 2f, -230.0f),Tipo.Tiro),
+
             new(new(140.0f, 36.5f, 180.0f),Tipo.Shield)
         ];
 
@@ -655,7 +670,7 @@ class SimpleShot
                 if (Raylib.CheckCollisionPointRec(mouse_pos, Criar.rec))
                 {
                     Criar.cor = Color.Gray;
-                    if(Raylib.IsMouseButtonPressed(0)) {create=true;break;}
+                    if(Raylib.IsMouseButtonPressed(0)) {create=true;text="Preencha para Cadastrar";break;}
                 } else Criar.cor = Color.DarkGray;
 
                 Raylib.BeginDrawing();
@@ -672,7 +687,7 @@ class SimpleShot
                 {
                     Back.cor = Color.Red;
                     Back.textC = Color.White;
-                    if(Raylib.IsMouseButtonPressed(0)) {login=false;break;}
+                    if(Raylib.IsMouseButtonPressed(0)) {login=false;T.text = "";S.text = "";break;}
                 } else {Back.cor = Color.DarkGray;Back.textC = Color.Black;}
 
                 if (Raylib.CheckCollisionPointRec(mouse_pos, V.rec))
@@ -686,10 +701,26 @@ class SimpleShot
                     Send.cor = Color.Green;
                     if(Raylib.IsMouseButtonPressed(0))
                     {
-                        var (sucesso, retorno) = EnviarLoginTCP(ip, porta, T.text, S.text);
+                        var (sucesso, retorno, ID) = EnviarLoginTCP(ip, porta,"LOGIN", T.text, S.text);
                         if (sucesso)
                         {
                             token = retorno;
+                            jojo.id = ID;
+                            (jojo.onde,jojo.olhando) = jojo.id switch
+                            {
+                                1 => (new Vector3(314.0f, 1f, 289.0f), Direcao.Esquerda),
+                                2 => (new(300.0f, 1f, 228.0f), Direcao.Esquerda),
+                                3 => (new(314.0f, 1f, 164.0f), Direcao.Esquerda),
+                                4 => (new(300.0f, 1f, 105.0f), Direcao.Esquerda),
+                                5 => (new(314.0f, 1f, 41.0f), Direcao.Esquerda),
+                                6 => (new(289.0f, 1f, 314f), Direcao.Frente),
+                                7 => (new(228.0f, 1f, 300f), Direcao.Frente),
+                                8 => (new(164.0f, 1f, 314), Direcao.Frente),
+                                9 => (new(105.0f, 1f, 300), Direcao.Frente),
+                                10 => (new(41.0f, 1f, 314),Direcao.Frente),
+                                11 => (new(70.0f, 1f, 70),Direcao.TrasD),
+                                _ => (new(0, 0, 0), Direcao.Frente)
+                            };
                             login = false;
                             logado = true;
                             break;
@@ -718,6 +749,8 @@ class SimpleShot
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(Color.Blue);
                 Raylib.DrawText("Info", 20, 585, 10, Color.Black);
+                Raylib.DrawText("Nome:", 230, 180, 15, Color.Black);
+                Raylib.DrawText("Senha:", 230, 265, 15, Color.Black);
                 Raylib.DrawText(text, 20, 600, 10, Color.Black);
                 Send.Desenhar();
                 Back.Desenhar();
@@ -730,14 +763,41 @@ class SimpleShot
             while (!Raylib.WindowShouldClose() && create)
             {
                 Vector2 mouse_pos = Raylib.GetMousePosition();
-                Rectangle recB = new(Back.pos.X,Back.pos.Y,Back.size.X,Back.size.Y);
-            
-                if (Raylib.CheckCollisionPointRec(mouse_pos, recB))
+                // botoes
+                if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
                 {
                     Back.cor = Color.Red;
                     Back.textC = Color.White;
-                    if(Raylib.IsMouseButtonDown(0)) {create=false;break;}
-                } else Back.cor = Color.DarkGray;
+                    if(Raylib.IsMouseButtonPressed(0)) {create=false;T.text = "";S.text = "";break;}
+                } else {Back.cor = Color.DarkGray;Back.textC = Color.Black;}
+
+                if (Raylib.CheckCollisionPointRec(mouse_pos, V.rec))
+                {
+                    V.cor = Color.Gray;
+                    if(Raylib.IsMouseButtonPressed(0)) {S.visivel=!S.visivel;V.text=S.visivel?"o":"ø";}
+                } else V.cor = Color.DarkGray;
+
+                if (Raylib.CheckCollisionPointRec(mouse_pos, Send.rec))
+                {
+                    Send.cor = Color.Green;
+                    if(Raylib.IsMouseButtonPressed(0))
+                    {
+                        var (sucesso, retorno, ID) = EnviarLoginTCP(ip, porta,"REGISTER", T.text, S.text);
+                        if (sucesso)
+                        {
+                            login = true;
+                            create = false;
+                            text = "login na conta que criou";
+                            break;
+                        }
+                        else
+                        {
+                            text = retorno;
+                        }
+                    }
+                } else Send.cor = Color.DarkGreen;
+
+                // textarea
 
                 if (Raylib.IsMouseButtonPressed(MouseButton.Left))
                 {
@@ -745,13 +805,30 @@ class SimpleShot
                 }
                 T.Receba();
 
+                if (Raylib.IsMouseButtonPressed(MouseButton.Left))
+                {
+                    S.apertado = Raylib.CheckCollisionPointRec(mouse_pos, S.area);
+                }
+                S.Receba();
+
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(Color.Blue);
+                Raylib.DrawText("Info", 20, 585, 10, Color.Black);
+                Raylib.DrawText("Nome:", 230, 180, 15, Color.Black);
+                Raylib.DrawText("Senha:", 230, 265, 15, Color.Black);
+                Raylib.DrawText(text, 20, 600, 10, Color.Black);
+                Send.Desenhar();
+                Back.Desenhar();
+                V.Desenhar();
                 T.Aparecer();
+                S.Aparecer();
                 Raylib.EndDrawing();
             }
 
             while (!Raylib.WindowShouldClose() && aguardando)
+            {
+                
+            }
 
             while (!Raylib.WindowShouldClose() && jojo.vida > 0 && em_partida)
             {
@@ -1085,36 +1162,52 @@ class SimpleShot
             olhando = Direcao.Frente
         };
     }
-    static (bool sucesso, string retorno) EnviarLoginTCP(string ip, int porta, string nome, string senha)
-{
-    try
+    static (bool sucesso, string retorno, int ID) EnviarLoginTCP(string ip, int porta,string comando, string nome, string senha)
     {
-        TcpClient client = new();
-        if (!client.ConnectAsync(ip, porta).Wait(3000))
+        try
         {
-            return (false, "Servidor offline ou sem resposta.");
+            using TcpClient client = new();
+            if (!client.ConnectAsync(ip, porta).Wait(3000))
+            {
+                return (false, "Servidor offline ou sem resposta.",0);
+            }
+
+            using NetworkStream stream = client.GetStream();
+            byte[] dados_envio = Encoding.UTF8.GetBytes($"{comando}:{nome}:{senha}");
+            stream.Write(dados_envio, 0, dados_envio.Length);
+
+            byte[] buffer = new byte[1024];
+            int bytes_lidos = stream.Read(buffer, 0, buffer.Length);
+            string resposta = Encoding.UTF8.GetString(buffer, 0, bytes_lidos).Trim();
+
+            if (resposta == "REGISTER_OK")
+            {
+                return (true, "", 0);
+            }
+            
+            if (resposta.StartsWith("LOGIN_OK:"))
+            {
+                string[] partes = resposta.Substring(resposta.IndexOf(':') + 1).Split('|');
+
+                if (partes.Length == 2 && int.TryParse(partes[1], out int playerId))
+                {
+                    return (true, partes[0], playerId);
+                }
+
+            }
+            string erro_entendivel = resposta switch
+            {
+                "REGISTER_EXISTE" => "Esse nome de usuário já existe.",
+                "REGISTER_INVALIDO" or "LOGIN_INVALIDO" => "Nome (máx 20) ou senha inválidos.",
+                "LOGIN_NEGADO" => "Usuário ou senha incorretos.",
+                _ => resposta
+            };
+
+            return (false, erro_entendivel,0);
         }
-
-        NetworkStream stream = client.GetStream();
-        string mensagem = $"LOGIN:{nome}:{senha}";
-        byte[] dadosEnvio = Encoding.UTF8.GetBytes(mensagem);
-        stream.Write(dadosEnvio, 0, dadosEnvio.Length);
-
-        byte[] buffer = new byte[1024];
-        int bytesLidos = stream.Read(buffer, 0, buffer.Length);
-        string resposta = Encoding.UTF8.GetString(buffer, 0, bytesLidos).Trim();
-
-        if (resposta.StartsWith("LOGIN_OK:"))
+        catch (Exception ex)
         {
-            string token = resposta.Substring("LOGIN_OK:".Length);
-            return (true, token);
+            return (false, $"Erro de conexão: {ex.Message}",0);
         }
-
-        return (false, resposta);
     }
-    catch (Exception ex)
-    {
-        return (false, $"Erro de conexão: {ex.Message}");
-    }
-}
 }
