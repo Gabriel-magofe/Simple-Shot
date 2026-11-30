@@ -1,6 +1,8 @@
 using System.Net.Sockets;
+using System.Net;
 using System.Numerics;
 using System.Text;
+using System.Globalization;
 
 // using System.Runtime.Intrinsics.Arm;
 
@@ -26,6 +28,42 @@ public enum Tipo
     Shield
     
 }
+
+class RedeUDP
+{
+    public UdpClient UDP = new();
+    public IPEndPoint servidor;
+    public bool conectado = false;
+
+    public RedeUDP(string ip, int porta = 5005)
+    {
+        servidor = new IPEndPoint(IPAddress.Parse(ip), porta);
+        UDP.Client.Blocking = false;
+    }
+
+    public void Enviar(string msg)
+    {
+        byte[] dados = Encoding.UTF8.GetBytes(msg);
+        UDP.Send(dados, dados.Length, servidor);
+    }
+
+    public List<string> ReceberTodos()
+    {
+        List<string> mensagens = [];
+        while (UDP.Available > 0)
+        {
+            try
+            {
+                IPEndPoint remoto = new(IPAddress.Any, 0);
+                byte[] dados = UDP.Receive(ref remoto);
+                mensagens.Add(Encoding.UTF8.GetString(dados));
+            }
+            catch { break; }
+        }
+        return mensagens;
+    }
+}
+
 class Cubo(Vector3 a, Vector3 b, int tipo=1)
 {
     public int tipo = tipo;
@@ -415,7 +453,7 @@ public record struct TextBox(Vector2 pos)
 }
 class SimpleShot
 {
-    static Player jojo = new(new(70.0f, 1f, 70), 3,false);
+    static Player jojo = new(new(158.0f, 1f, -10.0f), 3,false);
 
     static void Main()
     {
@@ -597,16 +635,16 @@ class SimpleShot
         }
 
         // + -
-        for (var x = 347; x > 38; x-=29)
+        for (var x = 318; x > 38; x-=29)
         {
             plat.Add(new(new(x,1.85f,-160),new(26,3.5f,310),1));
         }
 
-        for (int x = 347; x >= 28; x -= 29)
+        for (int x = 289; x >= 28; x -= 29)
         {
             for (int z = -297; z <= -10; z += 23)
             {
-                if (x <=28 && z>=-50) continue;
+                if (x <=28 && z>=-50 ) continue;
                 plat.Add(new(new(x,5.25f,z),new(1f, 3.5f, 7f), 2));
             }
         }
@@ -624,7 +662,7 @@ class SimpleShot
 
             new(new(-160.0f, 6.4f, 160.0f),Tipo.Tiro),
 
-            new(new(129.0f, 2f, -230.0f),Tipo.Tiro),
+            new(new(129.0f, 2f, -160.0f),Tipo.Tiro),
 
             new(new(140.0f, 36.5f, 180.0f),Tipo.Shield)
         ];
@@ -653,6 +691,8 @@ class SimpleShot
 
         string ip = "127.0.0.1";
         var porta = 5006;
+
+        Dictionary<int,Player> inimigos = [];
 
         // float dano = 0;
         Raylib.SetTargetFPS(60);
@@ -719,10 +759,104 @@ class SimpleShot
                                 9 => (new(105.0f, 1f, 300), Direcao.Frente),
                                 10 => (new(41.0f, 1f, 314),Direcao.Frente),
                                 11 => (new(70.0f, 1f, 70),Direcao.TrasD),
+
+                                12 => (new(-314.0f, 1f, -289.0f), Direcao.Direita),
+                                13 => (new(-300.0f, 1f, -228.0f), Direcao.Direita),
+                                14 => (new(-314.0f, 1f, -164.0f), Direcao.Direita),
+                                15 => (new(-300.0f, 1f, -105.0f), Direcao.Direita),
+                                16 => (new(-314.0f, 1f, -41.0f), Direcao.Direita),
+                                17 => (new(-289.0f, 1f, -314f), Direcao.Tras),
+                                18 => (new(-228.0f, 1f, -300f), Direcao.Tras),
+                                19 => (new(-164.0f, 1f, -314), Direcao.Tras),
+                                20 => (new(-105.0f, 1f, -300), Direcao.Tras),
+                                21 => (new(-41.0f, 1f, -314),Direcao.Tras),
+                                22 => (new(-70.0f, 1f, -70),Direcao.FrenteE),
+
+                                23 => (new(-310.0f, 1f, 310.0f),Direcao.FrenteD),
+                                24 => (new(-270.0f, 1f, 230.0f),Direcao.Direita),
+                                25 => (new(-310.0f, 1f, 160.0f),Direcao.Direita),
+                                26 => (new(-270.0f, 1f, 90.0f),Direcao.Direita),
+                                27 => (new(-310.0f, 1f, 20.0f),Direcao.Direita),
+                                28 => (new(-230.0f, 1f, 270.0f),Direcao.Frente),
+                                29 => (new(-160.0f, 1f, 310.0f),Direcao.Frente),
+                                30 => (new(-90.0f, 1f, 270.0f),Direcao.Frente),
+                                31 => (new(-20.0f, 1f, 310.0f),Direcao.Frente),
+                                32 => (new(-235.0f, 1f, 125.0f),Direcao.Direita),
+                                33 => (new(-125.0f, 1f, 235.0f),Direcao.Frente),
+
+                                34 => (new(303.0f, 1f, -310.0f),Direcao.Tras),
+                                35 => (new(274.0f, 1f, -10.0f),Direcao.Frente),
+                                36 => (new(245.0f, 1f, -310.0f),Direcao.Tras),
+                                37 => (new(216.0f, 1f, -10.0f),Direcao.Frente),
+                                38 => (new(187.0f, 1f, -310.0f),Direcao.Tras),
+                                39 => (new(158.0f, 1f, -10.0f),Direcao.Frente),
+                                40 => (new(129.0f, 1f, -310.0f),Direcao.Tras),
+                                41 => (new(100.0f, 1f, -10.0f),Direcao.Frente),
+                                42 => (new(71.0f, 1f, -310.0f),Direcao.Tras),
+                                43 => (new(42.0f, 1f, -10.0f),Direcao.Frente),
+                                44 => (new(13.0f, 1f, -310.0f),Direcao.Tras),
+
                                 _ => (new(0, 0, 0), Direcao.Frente)
                             };
                             login = false;
                             logado = true;
+                            for (var i = 1;i<45;i++)
+                            {
+                                if (i == jojo.id) continue;
+                                inimigos.Add(i,new(new(0,0,0),3));
+                                (inimigos[i].onde,inimigos[i].olhando) = i switch
+                                {
+                                    1 => (new Vector3(314.0f, 1f, 289.0f), Direcao.Esquerda),
+                                    2 => (new(300.0f, 1f, 228.0f), Direcao.Esquerda),
+                                    3 => (new(314.0f, 1f, 164.0f), Direcao.Esquerda),
+                                    4 => (new(300.0f, 1f, 105.0f), Direcao.Esquerda),
+                                    5 => (new(314.0f, 1f, 41.0f), Direcao.Esquerda),
+                                    6 => (new(289.0f, 1f, 314f), Direcao.Frente),
+                                    7 => (new(228.0f, 1f, 300f), Direcao.Frente),
+                                    8 => (new(164.0f, 1f, 314), Direcao.Frente),
+                                    9 => (new(105.0f, 1f, 300), Direcao.Frente),
+                                    10 => (new(41.0f, 1f, 314),Direcao.Frente),
+                                    11 => (new(70.0f, 1f, 70),Direcao.TrasD),
+
+                                    12 => (new(-314.0f, 1f, -289.0f), Direcao.Direita),
+                                    13 => (new(-300.0f, 1f, -228.0f), Direcao.Direita),
+                                    14 => (new(-314.0f, 1f, -164.0f), Direcao.Direita),
+                                    15 => (new(-300.0f, 1f, -105.0f), Direcao.Direita),
+                                    16 => (new(-314.0f, 1f, -41.0f), Direcao.Direita),
+                                    17 => (new(-289.0f, 1f, -314f), Direcao.Tras),
+                                    18 => (new(-228.0f, 1f, -300f), Direcao.Tras),
+                                    19 => (new(-164.0f, 1f, -314), Direcao.Tras),
+                                    20 => (new(-105.0f, 1f, -300), Direcao.Tras),
+                                    21 => (new(-41.0f, 1f, -314),Direcao.Tras),
+                                    22 => (new(-70.0f, 1f, -70),Direcao.FrenteE),
+
+                                    23 => (new(-310.0f, 1f, 310.0f),Direcao.FrenteD),
+                                    24 => (new(-270.0f, 1f, 230.0f),Direcao.Direita),
+                                    25 => (new(-310.0f, 1f, 160.0f),Direcao.Direita),
+                                    26 => (new(-270.0f, 1f, 90.0f),Direcao.Direita),
+                                    27 => (new(-310.0f, 1f, 20.0f),Direcao.Direita),
+                                    28 => (new(-230.0f, 1f, 270.0f),Direcao.Frente),
+                                    29 => (new(-160.0f, 1f, 310.0f),Direcao.Frente),
+                                    30 => (new(-90.0f, 1f, 270.0f),Direcao.Frente),
+                                    31 => (new(-20.0f, 1f, 310.0f),Direcao.Frente),
+                                    32 => (new(-235.0f, 1f, 125.0f),Direcao.Direita),
+                                    33 => (new(-125.0f, 1f, 235.0f),Direcao.Frente),
+
+                                    34 => (new(303.0f, 1f, -310.0f),Direcao.Tras),
+                                    35 => (new(274.0f, 1f, -10.0f),Direcao.Frente),
+                                    36 => (new(245.0f, 1f, -310.0f),Direcao.Tras),
+                                    37 => (new(216.0f, 1f, -10.0f),Direcao.Frente),
+                                    38 => (new(187.0f, 1f, -310.0f),Direcao.Tras),
+                                    39 => (new(158.0f, 1f, -10.0f),Direcao.Frente),
+                                    40 => (new(129.0f, 1f, -310.0f),Direcao.Tras),
+                                    41 => (new(100.0f, 1f, -10.0f),Direcao.Frente),
+                                    42 => (new(71.0f, 1f, -310.0f),Direcao.Tras),
+                                    43 => (new(42.0f, 1f, -10.0f),Direcao.Frente),
+                                    44 => (new(13.0f, 1f, -310.0f),Direcao.Tras),
+
+                                    _ => (new(0, 0, 0), Direcao.Frente)
+                                };
+                            }
                             break;
                         }
                         else
@@ -837,6 +971,7 @@ class SimpleShot
                 // if (dano> 1){jojo.vida -= 1;dano = 0;}
                 jojo.cair(dt);
                 jojo.pisar(plat);
+                jojo.colectItem(orbs);
                 
                 
                 if (Raylib.IsKeyPressed(KeyboardKey.Left)) jojo.olhando = jojo.olhando - 1 >= 0?jojo.olhando - 1:Direcao.FrenteE;
@@ -929,10 +1064,11 @@ class SimpleShot
                     {
                         jojo.shield = 0;
                         jojo.act_shield = false;
+                        jojo.max_shield = 3f;
                     }
                 } else if (jojo.shield <= 3)
                 {
-                    jojo.shield += 0.45f*dt;
+                    jojo.shield += 0.25f*dt;
                     if (jojo.shield >= 3) jojo.shield = 3;
                 }
 
@@ -964,6 +1100,12 @@ class SimpleShot
                     i.aparecer();
                 }
 
+                foreach (var i in orbs)
+                {
+                    if(Cubo.Distancia(jojo.hitbox[0],i.hitbox) > 35 || i.coletado) continue;
+                    i.aparecer();
+                }
+
                 jojo.aparecer();
 
                 Raylib.EndMode3D();
@@ -972,7 +1114,7 @@ class SimpleShot
                 Raylib.DrawRectangleV(new Vector2(850, 60 + (30*3 - 30*jojo.vida)>=60?60 + (30*3 - 30*jojo.vida):60),new Vector2(20, 30*jojo.vida<=90?30*jojo.vida:90f), jojo.vida>1 ? Color.Lime: Color.Red);
                 
                 Raylib.DrawRectangleV(new Vector2(48, 58 ),new Vector2(24, 94), Color.Black);
-                Raylib.DrawRectangleV(new Vector2(50, 60 + (30*3 - 30*jojo.shield)>=60?60 + (30*3 - 30*jojo.shield):60),new Vector2(20, 30*jojo.shield<=90?30*jojo.shield:90f), jojo.act_shield? new(193,249,255): new(126,236,255));
+                Raylib.DrawRectangleV(new Vector2(50, 60f +(90f - (90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)))),new Vector2(20,  90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)), jojo.act_shield? new(193,249,255):jojo.shield>4? Color.Blue:new(126,236,255));
                 Raylib.DrawText($"Shield", 32, 155, 20, Color.DarkGray);
 
                 Raylib.DrawText($"X: {(int)jojo.onde.X};Y: {(int)jojo.onde.Y};Z: {(int)jojo.onde.Z}", 10, 10, 20, Color.DarkGray);
@@ -1162,6 +1304,58 @@ class SimpleShot
             olhando = Direcao.Frente
         };
     }
+    static (Vector3 pos, Direcao dir) PosicaoInicial(int id) => id switch
+    {
+        1 => (new(314.0f, 1.35f, 289.0f), Direcao.Esquerda),
+        2 => (new(300.0f, 1.35f, 228.0f), Direcao.Esquerda),
+        3 => (new(314.0f, 1.35f, 164.0f), Direcao.Esquerda),
+        4 => (new(300.0f, 1.35f, 105.0f), Direcao.Esquerda),
+        5 => (new(314.0f, 1.35f, 41.0f), Direcao.Esquerda),
+        6 => (new(289.0f, 1.35f, 314f), Direcao.Frente),
+        7 => (new(228.0f, 1.35f, 300f), Direcao.Frente),
+        8 => (new(164.0f, 1.35f, 314f), Direcao.Frente),
+        9 => (new(105.0f, 1.35f, 300f), Direcao.Frente),
+        10 => (new(41.0f, 1.35f, 314f), Direcao.Frente),
+        11 => (new(70.0f, 1.35f, 70f), Direcao.TrasD),
+
+        12 => (new(-314.0f, 1.35f, -289.0f), Direcao.Direita),
+        13 => (new(-300.0f, 1.35f, -228.0f), Direcao.Direita),
+        14 => (new(-314.0f, 1.35f, -164.0f), Direcao.Direita),
+        15 => (new(-300.0f, 1.35f, -105.0f), Direcao.Direita),
+        16 => (new(-314.0f, 1.35f, -41.0f), Direcao.Direita),
+        17 => (new(-289.0f, 1.35f, -314f), Direcao.Tras),
+        18 => (new(-228.0f, 1.35f, -300f), Direcao.Tras),
+        19 => (new(-164.0f, 1.35f, -314f), Direcao.Tras),
+        20 => (new(-105.0f, 1.35f, -300f), Direcao.Tras),
+        21 => (new(-41.0f, 1.35f, -314f), Direcao.Tras),
+        22 => (new(-70.0f, 1.35f, -70f), Direcao.FrenteE),
+
+        23 => (new(-310.0f, 1.35f, 310.0f), Direcao.FrenteD),
+        24 => (new(-270.0f, 1.35f, 230.0f), Direcao.Direita),
+        25 => (new(-310.0f, 1.35f, 160.0f), Direcao.Direita),
+        26 => (new(-270.0f, 1.35f, 90.0f), Direcao.Direita),
+        27 => (new(-310.0f, 1.35f, 20.0f), Direcao.Direita),
+        28 => (new(-230.0f, 1.35f, 270.0f), Direcao.Frente),
+        29 => (new(-160.0f, 1.35f, 310.0f), Direcao.Frente),
+        30 => (new(-90.0f, 1.35f, 270.0f), Direcao.Frente),
+        31 => (new(-20.0f, 1.35f, 310.0f), Direcao.Frente),
+        32 => (new(-235.0f, 1.35f, 125.0f), Direcao.Direita),
+        33 => (new(-125.0f, 1.35f, 235.0f), Direcao.Frente),
+
+        34 => (new(303.0f, 1.35f, -310.0f), Direcao.Tras),
+        35 => (new(274.0f, 1.35f, -10.0f), Direcao.Frente),
+        36 => (new(245.0f, 1.35f, -310.0f), Direcao.Tras),
+        37 => (new(216.0f, 1.35f, -10.0f), Direcao.Frente),
+        38 => (new(187.0f, 1.35f, -310.0f), Direcao.Tras),
+        39 => (new(158.0f, 1.35f, -10.0f), Direcao.Frente),
+        40 => (new(129.0f, 1.35f, -310.0f), Direcao.Tras),
+        41 => (new(100.0f, 1.35f, -10.0f), Direcao.Frente),
+        42 => (new(71.0f, 1.35f, -310.0f), Direcao.Tras),
+        43 => (new(42.0f, 1.35f, -10.0f), Direcao.Frente),
+        44 => (new(13.0f, 1.35f, -310.0f), Direcao.Tras),
+
+        _ => (new(0f, 1.35f, 0f), Direcao.Frente)
+    };
     static (bool sucesso, string retorno, int ID) EnviarLoginTCP(string ip, int porta,string comando, string nome, string senha)
     {
         try
