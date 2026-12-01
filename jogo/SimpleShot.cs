@@ -134,7 +134,8 @@ class Player : Cubo
         Direcao.FrenteE => Vector3.Normalize(new(-1f, 0f, -1f)),
         _ => new(0f, 0f, -1f)
     };
-
+    public (bool, float) mini_imuni = (false, 0);
+    public float time_mort = 0f;
     Vector3 direita => new(-frente.Z, 0f, frente.X);
    public int arm = 1;
     public Vector3 cord_de_ini;
@@ -142,8 +143,9 @@ class Player : Cubo
 
     public bool ini;
     public int id;
-
+    public bool conectado = false;
     public bool atirando = false;
+    public float time_tiro = 0;
     public float munição = 3;
     public float golpear = 1;
     public bool act_shield = false;
@@ -218,14 +220,19 @@ class Player : Cubo
             }
         }
     }
-    public void colectItem(List<Item> a)
+    public void colectItem(List<Item> a, RedeUDP rede)
     {
+        int index = 0;
         foreach(var i in a)
         {
+            index++;
             if(Distancia(hitbox[0],i.hitbox) > 15 || i.coletado) continue;
             if(Raylib.CheckCollisionBoxSphere(hitbox[0],i.onde,i.raio))
             {
                 i.coletado = true;
+                if (rede.conectado) rede.Enviar($"I{index}:true");
+
+
                 if (i.a == Tipo.Tiro) munição += 12;
                 else if(i.a == Tipo.HP) {vida += 2;if (vida>5) vida = 5;}
                 else {act_shield=false;shield = 45; max_shield = 45f;}
@@ -296,6 +303,47 @@ class Player : Cubo
             }
         }
     }
+    public void takeDano(Dictionary<int,Player> a ,float dt , RedeUDP rede)
+    {
+        if (mini_imuni.Item1)
+        {
+            mini_imuni.Item2 += dt;
+            if (mini_imuni.Item2 >= 0.2) {mini_imuni.Item2 = 0;mini_imuni.Item1=false;}
+            return;
+        }
+        foreach(var i in a.Values)
+        {
+            if (i.atirando)
+            {
+                if (Distancia(hitbox[0],new BoundingBox(i.cord_de_ini,i.cord_de_ini)) > 35 || Distancia(hitbox[0],new BoundingBox(i.cord_de_fim,i.cord_de_fim)) > 35 || !i.conectado) continue;
+                
+                Vector3 diferenca = i.cord_de_fim - i.cord_de_ini;
+                float comp_linha = diferenca.Length();
+                Vector3 direcao = Vector3.Normalize(diferenca);
+
+                Ray linhaRay = new Ray(i.cord_de_ini, direcao);
+
+                RayCollision colisao = Raylib.GetRayCollisionBox(linhaRay, hitbox[0]);
+
+                if (colisao.Hit && colisao.Distance <= comp_linha)
+                {
+                    if (!act_shield && !mini_imuni.Item1)
+                    {
+                        vida -=1;
+                        mini_imuni = (true,0);
+                        if (vida > 0)
+                        {
+                            rede.Enviar($"HIT:{i.id}|{id}");
+                        }
+                        else
+                        {
+                            rede.Enviar($"KILL:{i.id}|{id}");
+                        }
+                    }
+                }
+            }
+        }
+    }
     public override void aparecer()
     {
         float radius = MathF.Sqrt(tamanho.X / 2.0f * (tamanho.X / 2.0f) + tamanho.Z / 2.0f * (tamanho.Z / 2.0f));
@@ -332,19 +380,31 @@ class Player : Cubo
         }
         if (!ini)
         {
-           if (act_shield)
+            if (act_shield)
             {
                 Raylib.DrawCapsule(start,end,radius,16,8, new Color(150,210,230,120));
                 Raylib.DrawCapsuleWires(start,end,radius,8,8,Color.DarkBlue);
             }
             else
             {
-                Raylib.DrawCapsule(start,end,radius,16,8, new Color(190,190,190,120));
-                Raylib.DrawCapsuleWires(start,end,radius,8,8,Color.DarkGray);
+                Raylib.DrawCapsule(start,end,radius,16,8, mini_imuni.Item1?new Color(255,127,39,120):new Color(190,190,190,120));
+                Raylib.DrawCapsuleWires(start,end,radius,8,8,mini_imuni.Item1?Color.Red:Color.DarkGray);
             }           
         } else
         {
-            if (act_shield)
+            if (vida <= 0)
+            {
+                float progresso = Math.Clamp(time_mort / 1.0f, 0f, 1f);
+                byte tom = (byte)(190 * (1f - progresso));
+                Raylib.DrawCapsule(start, end, radius, 16, 8, new Color(tom, tom, tom, (byte)255));
+                Raylib.DrawCapsuleWires(start, end, radius, 8, 8, Color.Black);
+            }
+            else if (mini_imuni.Item2 > 0f)
+            {
+                Raylib.DrawCapsule(start, end, radius, 16, 8, new Color(237, 28, 36, 255));
+                Raylib.DrawCapsuleWires(start, end, radius, 8, 8, Color.Maroon);
+            }
+            else if (act_shield)
             {
                 Raylib.DrawCapsule(start,end,radius,16,8, new Color(150,210,230,255));
                 Raylib.DrawCapsuleWires(start,end,radius,8,8,Color.DarkBlue);
@@ -359,29 +419,7 @@ class Player : Cubo
         
     }
 }
-public record struct Botao(Vector2 pos, Vector2 size, Color cor, string text)
-{
-    public Color textC = Color.Black;
-    public Rectangle rec = new(pos.X,pos.Y,size.X,size.Y);
-    public void Desenhar()
-    {
-        Raylib.DrawRectangleV(pos, size, cor);
-        Raylib.DrawRectangleLinesEx(new(pos.X,pos.Y,size.X,size.Y),3f,Color.Black);
-
-        int font_size = (int)(size.Y * 0.5f);
-
-        while (Raylib.MeasureText(text, font_size) > size.X - 20 && font_size > 10)
-        {
-            font_size--;
-        }
-
-        int textX = (int)(pos.X + (size.X - Raylib.MeasureText(text, font_size)) / 2f);
-        int textY = (int)(pos.Y + (size.Y - font_size) / 2f);
-
-        Raylib.DrawText(text, textX, textY, font_size, textC);
-    }
-}
-public record struct TextBox(Vector2 pos)
+class TextBox(Vector2 pos)
 {
     public Rectangle area = new(pos.X, pos.Y, 350, 50);
     public string text = "";
@@ -451,9 +489,49 @@ public record struct TextBox(Vector2 pos)
         }
     }
 }
+public record struct Botao(Vector2 pos, Vector2 size, Color cor, string text)
+{
+    public Color textC = Color.Black;
+    public Rectangle rec = new(pos.X,pos.Y,size.X,size.Y);
+    public void Desenhar()
+    {
+        Raylib.DrawRectangleV(pos, size, cor);
+        Raylib.DrawRectangleLinesEx(new(pos.X,pos.Y,size.X,size.Y),3f,Color.Black);
+
+        int font_size = (int)(size.Y * 0.5f);
+
+        while (Raylib.MeasureText(text, font_size) > size.X - 20 && font_size > 10)
+        {
+            font_size--;
+        }
+
+        int textX = (int)(pos.X + (size.X - Raylib.MeasureText(text, font_size)) / 2f);
+        int textY = (int)(pos.Y + (size.Y - font_size) / 2f);
+
+        Raylib.DrawText(text, textX, textY, font_size, textC);
+    }
+}
+
 class SimpleShot
 {
-    static Player jojo = new(new(158.0f, 1f, -10.0f), 3,false);
+    static Player jojo = new(new(0f, 1f, 0f), 3,false);
+
+    static TextBox T = new(new(260,200));
+    static TextBox S = new(new(260,280));
+
+    static public bool login = false;
+    static bool create = false;
+    static bool logado = false;
+    static string text="";
+    static string token = "";
+
+    static bool em_partida = false;
+    static bool aguardando = false;
+    static bool sala = false;
+
+    static string ip = "127.0.0.1";
+    static int porta = 5006;
+    static RedeUDP rede = new(ip, 5005);
 
     static void Main()
     {
@@ -672,25 +750,10 @@ class SimpleShot
         Botao Back = new(new Vector2(60, 60), new Vector2(80, 40), Color.DarkGray, "×");
         Botao V = new(new Vector2(620, 285), new Vector2(40, 40), Color.DarkGray, "o");
         Botao Send = new(new Vector2(372.5f, 400), new Vector2(155, 75), Color.DarkGreen, "Enviar");
-
-        TextBox T = new(new(260,200));
-        TextBox S = new(new(260,280));
-
-        float time_tiro = 0;
         
-        var teste = true;
+        var teste = false;
 
-        var login = false;
-        var create = false;
-        var logado = false;
-        string text="";
-        string token = "";
-
-        bool em_partida = false;
-        bool aguardando = false;
-
-        string ip = "127.0.0.1";
-        var porta = 5006;
+        
 
         Dictionary<int,Player> inimigos = [];
 
@@ -746,117 +809,21 @@ class SimpleShot
                         {
                             token = retorno;
                             jojo.id = ID;
-                            (jojo.onde,jojo.olhando) = jojo.id switch
-                            {
-                                1 => (new Vector3(314.0f, 1f, 289.0f), Direcao.Esquerda),
-                                2 => (new(300.0f, 1f, 228.0f), Direcao.Esquerda),
-                                3 => (new(314.0f, 1f, 164.0f), Direcao.Esquerda),
-                                4 => (new(300.0f, 1f, 105.0f), Direcao.Esquerda),
-                                5 => (new(314.0f, 1f, 41.0f), Direcao.Esquerda),
-                                6 => (new(289.0f, 1f, 314f), Direcao.Frente),
-                                7 => (new(228.0f, 1f, 300f), Direcao.Frente),
-                                8 => (new(164.0f, 1f, 314), Direcao.Frente),
-                                9 => (new(105.0f, 1f, 300), Direcao.Frente),
-                                10 => (new(41.0f, 1f, 314),Direcao.Frente),
-                                11 => (new(70.0f, 1f, 70),Direcao.TrasD),
+                            (jojo.onde,jojo.olhando) = PosInic(jojo.id);
 
-                                12 => (new(-314.0f, 1f, -289.0f), Direcao.Direita),
-                                13 => (new(-300.0f, 1f, -228.0f), Direcao.Direita),
-                                14 => (new(-314.0f, 1f, -164.0f), Direcao.Direita),
-                                15 => (new(-300.0f, 1f, -105.0f), Direcao.Direita),
-                                16 => (new(-314.0f, 1f, -41.0f), Direcao.Direita),
-                                17 => (new(-289.0f, 1f, -314f), Direcao.Tras),
-                                18 => (new(-228.0f, 1f, -300f), Direcao.Tras),
-                                19 => (new(-164.0f, 1f, -314), Direcao.Tras),
-                                20 => (new(-105.0f, 1f, -300), Direcao.Tras),
-                                21 => (new(-41.0f, 1f, -314),Direcao.Tras),
-                                22 => (new(-70.0f, 1f, -70),Direcao.FrenteE),
-
-                                23 => (new(-310.0f, 1f, 310.0f),Direcao.FrenteD),
-                                24 => (new(-270.0f, 1f, 230.0f),Direcao.Direita),
-                                25 => (new(-310.0f, 1f, 160.0f),Direcao.Direita),
-                                26 => (new(-270.0f, 1f, 90.0f),Direcao.Direita),
-                                27 => (new(-310.0f, 1f, 20.0f),Direcao.Direita),
-                                28 => (new(-230.0f, 1f, 270.0f),Direcao.Frente),
-                                29 => (new(-160.0f, 1f, 310.0f),Direcao.Frente),
-                                30 => (new(-90.0f, 1f, 270.0f),Direcao.Frente),
-                                31 => (new(-20.0f, 1f, 310.0f),Direcao.Frente),
-                                32 => (new(-235.0f, 1f, 125.0f),Direcao.Direita),
-                                33 => (new(-125.0f, 1f, 235.0f),Direcao.Frente),
-
-                                34 => (new(303.0f, 1f, -310.0f),Direcao.Tras),
-                                35 => (new(274.0f, 1f, -10.0f),Direcao.Frente),
-                                36 => (new(245.0f, 1f, -310.0f),Direcao.Tras),
-                                37 => (new(216.0f, 1f, -10.0f),Direcao.Frente),
-                                38 => (new(187.0f, 1f, -310.0f),Direcao.Tras),
-                                39 => (new(158.0f, 1f, -10.0f),Direcao.Frente),
-                                40 => (new(129.0f, 1f, -310.0f),Direcao.Tras),
-                                41 => (new(100.0f, 1f, -10.0f),Direcao.Frente),
-                                42 => (new(71.0f, 1f, -310.0f),Direcao.Tras),
-                                43 => (new(42.0f, 1f, -10.0f),Direcao.Frente),
-                                44 => (new(13.0f, 1f, -310.0f),Direcao.Tras),
-
-                                _ => (new(0, 0, 0), Direcao.Frente)
-                            };
-                            login = false;
-                            logado = true;
+                            inimigos.Clear();
                             for (var i = 1;i<45;i++)
                             {
                                 if (i == jojo.id) continue;
-                                inimigos.Add(i,new(new(0,0,0),3));
-                                (inimigos[i].onde,inimigos[i].olhando) = i switch
-                                {
-                                    1 => (new Vector3(314.0f, 1f, 289.0f), Direcao.Esquerda),
-                                    2 => (new(300.0f, 1f, 228.0f), Direcao.Esquerda),
-                                    3 => (new(314.0f, 1f, 164.0f), Direcao.Esquerda),
-                                    4 => (new(300.0f, 1f, 105.0f), Direcao.Esquerda),
-                                    5 => (new(314.0f, 1f, 41.0f), Direcao.Esquerda),
-                                    6 => (new(289.0f, 1f, 314f), Direcao.Frente),
-                                    7 => (new(228.0f, 1f, 300f), Direcao.Frente),
-                                    8 => (new(164.0f, 1f, 314), Direcao.Frente),
-                                    9 => (new(105.0f, 1f, 300), Direcao.Frente),
-                                    10 => (new(41.0f, 1f, 314),Direcao.Frente),
-                                    11 => (new(70.0f, 1f, 70),Direcao.TrasD),
-
-                                    12 => (new(-314.0f, 1f, -289.0f), Direcao.Direita),
-                                    13 => (new(-300.0f, 1f, -228.0f), Direcao.Direita),
-                                    14 => (new(-314.0f, 1f, -164.0f), Direcao.Direita),
-                                    15 => (new(-300.0f, 1f, -105.0f), Direcao.Direita),
-                                    16 => (new(-314.0f, 1f, -41.0f), Direcao.Direita),
-                                    17 => (new(-289.0f, 1f, -314f), Direcao.Tras),
-                                    18 => (new(-228.0f, 1f, -300f), Direcao.Tras),
-                                    19 => (new(-164.0f, 1f, -314), Direcao.Tras),
-                                    20 => (new(-105.0f, 1f, -300), Direcao.Tras),
-                                    21 => (new(-41.0f, 1f, -314),Direcao.Tras),
-                                    22 => (new(-70.0f, 1f, -70),Direcao.FrenteE),
-
-                                    23 => (new(-310.0f, 1f, 310.0f),Direcao.FrenteD),
-                                    24 => (new(-270.0f, 1f, 230.0f),Direcao.Direita),
-                                    25 => (new(-310.0f, 1f, 160.0f),Direcao.Direita),
-                                    26 => (new(-270.0f, 1f, 90.0f),Direcao.Direita),
-                                    27 => (new(-310.0f, 1f, 20.0f),Direcao.Direita),
-                                    28 => (new(-230.0f, 1f, 270.0f),Direcao.Frente),
-                                    29 => (new(-160.0f, 1f, 310.0f),Direcao.Frente),
-                                    30 => (new(-90.0f, 1f, 270.0f),Direcao.Frente),
-                                    31 => (new(-20.0f, 1f, 310.0f),Direcao.Frente),
-                                    32 => (new(-235.0f, 1f, 125.0f),Direcao.Direita),
-                                    33 => (new(-125.0f, 1f, 235.0f),Direcao.Frente),
-
-                                    34 => (new(303.0f, 1f, -310.0f),Direcao.Tras),
-                                    35 => (new(274.0f, 1f, -10.0f),Direcao.Frente),
-                                    36 => (new(245.0f, 1f, -310.0f),Direcao.Tras),
-                                    37 => (new(216.0f, 1f, -10.0f),Direcao.Frente),
-                                    38 => (new(187.0f, 1f, -310.0f),Direcao.Tras),
-                                    39 => (new(158.0f, 1f, -10.0f),Direcao.Frente),
-                                    40 => (new(129.0f, 1f, -310.0f),Direcao.Tras),
-                                    41 => (new(100.0f, 1f, -10.0f),Direcao.Frente),
-                                    42 => (new(71.0f, 1f, -310.0f),Direcao.Tras),
-                                    43 => (new(42.0f, 1f, -10.0f),Direcao.Frente),
-                                    44 => (new(13.0f, 1f, -310.0f),Direcao.Tras),
-
-                                    _ => (new(0, 0, 0), Direcao.Frente)
-                                };
+                                inimigos.Add(i,new(new(0,0,0),3){id = i});
+                                (inimigos[i].onde,inimigos[i].olhando) = PosInic(i);
                             }
+
+                            rede.Enviar($"CONNECT:{jojo.id}:{token}");
+                            sala = false;
+                            login = false;
+                            logado = true;
+                            aguardando = true;
                             break;
                         }
                         else
@@ -961,9 +928,56 @@ class SimpleShot
 
             while (!Raylib.WindowShouldClose() && aguardando)
             {
-                
-            }
+                Vector2 mouse_pos = Raylib.GetMousePosition();
+                foreach (var msg in rede.ReceberTodos())
+                {
+                    if (msg == "200")
+                    {
+                        rede.conectado = true;
+                        sala = true;
+                    }
+                    else if (msg == "START")
+                    {
+                        aguardando = false;
+                        em_partida = true;
+                        break;
+                    }
+                    else if (msg is "401" or "403" or "503")
+                    {
+                        text = msg switch
+                        {
+                            "403" => "Partida já iniciou.",
+                            "503" => "Sala cheia (44/44).",
+                            _ => "Token expirado ou inválido."
+                        };
+                        aguardando = false;
+                        logado = false;
+                        login = true;
+                        break;
+                    }
+                }
 
+                if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
+                {
+                    Back.cor = Color.Red;
+                    Back.textC = Color.White;
+                    if(Raylib.IsMouseButtonPressed(0)) {
+                        if (rede.conectado) rede.Enviar($"DISCONNECT:{jojo.id}:{token}");
+                        rede.conectado = false;
+                        aguardando = false;
+                        logado = false;
+                        break;
+                    }
+                } else {Back.cor = Color.DarkGray;Back.textC = Color.Black;}
+
+                Raylib.BeginDrawing();
+                Raylib.ClearBackground(Color.Blue);
+                string status_sala = sala? $"Conectado (ID {jojo.id})! Aguardando 'start' no servidor...": "Autenticando UDP...";
+                Raylib.DrawText(status_sala, 180, 350, 24, Color.White);
+                Back.Desenhar();
+                Raylib.EndDrawing();
+            }
+            
             while (!Raylib.WindowShouldClose() && jojo.vida > 0 && em_partida)
             {
                 float dt = Raylib.GetFrameTime();
@@ -971,12 +985,23 @@ class SimpleShot
                 // if (dano> 1){jojo.vida -= 1;dano = 0;}
                 jojo.cair(dt);
                 jojo.pisar(plat);
-                jojo.colectItem(orbs);
-                
+                jojo.colectItem(orbs,rede);
+                jojo.takeDano(inimigos,dt,rede);
                 
                 if (Raylib.IsKeyPressed(KeyboardKey.Left)) jojo.olhando = jojo.olhando - 1 >= 0?jojo.olhando - 1:Direcao.FrenteE;
                 if (Raylib.IsKeyPressed(KeyboardKey.Right)) jojo.olhando = jojo.olhando + 1 <= Direcao.FrenteE?jojo.olhando + 1:Direcao.Frente;
-                if (Raylib.IsKeyPressed(KeyboardKey.Space) && !jojo.atirando && jojo.munição >= 1) { jojo.atirando = true; jojo.munição -= 1;jojo.ataque(plat);}
+                if (Raylib.IsKeyPressed(KeyboardKey.Space) && !jojo.atirando && jojo.munição >= 1) 
+                { 
+                    jojo.atirando = true; 
+                    jojo.munição -= 1;
+                    jojo.ataque(plat);
+
+                    rede.Enviar(string.Format(CultureInfo.InvariantCulture,
+                        "SHOT:{0}|{1:F2}|{2:F2}|{3:F2}|{4:F2}|{5:F2}|{6:F2}",
+                        jojo.id,
+                        jojo.cord_de_ini.X, jojo.cord_de_ini.Y, jojo.cord_de_ini.Z,
+                        jojo.cord_de_fim.X, jojo.cord_de_fim.Y, jojo.cord_de_fim.Z));
+                }
                 if (Raylib.IsKeyPressed(KeyboardKey.V) && !jojo.act_shield && jojo.shield >= 3) jojo.act_shield = true;
                 
                 if (Raylib.IsKeyDown(KeyboardKey.W)) {jojo.mover(dt, 0,plat); jojo.acl = true;}
@@ -1084,10 +1109,46 @@ class SimpleShot
 
                 if (jojo.atirando)
                 {
-                    time_tiro += dt;
+                    jojo.time_tiro += dt;
                     Raylib.DrawLine3D(jojo.cord_de_ini,jojo.cord_de_fim,Color.Orange);
                     Raylib.DrawSphere(jojo.cord_de_fim,0.09f,Color.Orange);
-                    if (time_tiro > 0.25f) {jojo.atirando = false;time_tiro=0;}
+                    if (jojo.time_tiro > 0.25f) {jojo.atirando = false;jojo.time_tiro=0;}
+                }
+
+                foreach (var i in orbs)
+                {
+                    if(Cubo.Distancia(jojo.hitbox[0],i.hitbox) > 35 || i.coletado) continue;
+                    i.aparecer();
+                }
+
+                foreach (var i in inimigos.Values)
+                {
+                    if (i.mini_imuni.Item2 > 0f)
+                    {
+                        i.mini_imuni.Item2 -= dt;
+                        if (i.mini_imuni.Item2 < 0f) i.mini_imuni.Item2 = 0f;
+                    }
+
+
+                    if (i.vida <= 0)
+                    {
+                        i.time_mort += dt;
+                        if (i.time_mort >= 1.0f) continue;
+                    }
+                    if ( Cubo.Distancia(jojo.hitbox[0],i.hitbox[0]) > 35 || !i.conectado) continue;
+                    i.aparecer();
+                }
+                foreach (var i in inimigos.Values)
+                {
+                    if (i.atirando)
+                    {
+                        if ( Cubo.Distancia(jojo.hitbox[0],new BoundingBox(i.cord_de_ini,i.cord_de_ini)) > 35 || Cubo.Distancia(jojo.hitbox[0],new BoundingBox(i.cord_de_fim,i.cord_de_fim)) > 35 || !i.conectado) continue;
+                        i.time_tiro += dt;
+                        Raylib.DrawLine3D(i.cord_de_ini,i.cord_de_fim,Color.Red);
+                        Raylib.DrawSphere(i.cord_de_fim,0.09f,Color.Red);
+                        if (i.time_tiro > 0.25f) {i.atirando = false;i.time_tiro=0;}
+                    }
+                    
                 }
 
                 Raylib.DrawSphere(jojo.onde, -33.0f, new Color(48, 50, 164,255)); 
@@ -1097,12 +1158,6 @@ class SimpleShot
                 foreach (var i in plat)
                 {
                     if (Cubo.Distancia(jojo.hitbox[0], i.hitbox[0])> 31f || i.tipo != 4) continue;
-                    i.aparecer();
-                }
-
-                foreach (var i in orbs)
-                {
-                    if(Cubo.Distancia(jojo.hitbox[0],i.hitbox) > 35 || i.coletado) continue;
                     i.aparecer();
                 }
 
@@ -1122,6 +1177,80 @@ class SimpleShot
                 Raylib.DrawText($"{jojo.vida}/3", 835, 155, 20, Color.DarkGray);
 
                 Raylib.EndDrawing();
+
+                rede.Enviar(string.Format(CultureInfo.InvariantCulture,
+                "STATE:{0}|{1:F2}|{2:F2}|{3:F2}|{4}|{5}",
+                jojo.id, jojo.onde.X, jojo.onde.Y, jojo.onde.Z,
+                (int)jojo.olhando, jojo.act_shield ? 1 : 0));
+
+                foreach (var msg in rede.ReceberTodos())
+                {
+                    if (msg.StartsWith("I") && msg.EndsWith(":true"))
+                    {
+                        if (int.TryParse(msg.Substring(1, msg.IndexOf(':') - 1), out int num_item))
+                        {
+                            if (num_item >= 1 && num_item <= orbs.Count)
+                                orbs[num_item - 1].coletado = true;
+                        }
+                        continue;
+                    }
+
+                    string[] partes = msg.Split(':', 3);
+                    if (partes.Length < 3) continue;
+
+                    string tipo = partes[0];
+                    string[] dados = partes[2].Split('|');
+
+                    if (tipo == "STATE" && dados.Length == 6 && int.TryParse(dados[0], out int id_inimigo))
+                    {
+                        if (inimigos.TryGetValue(id_inimigo, out var ini))
+                        {
+                            ini.onde = new Vector3(
+                                float.Parse(dados[1], CultureInfo.InvariantCulture),
+                                float.Parse(dados[2], CultureInfo.InvariantCulture),
+                                float.Parse(dados[3], CultureInfo.InvariantCulture)
+                            );
+                            ini.olhando = (Direcao)int.Parse(dados[4]);
+                            ini.act_shield = dados[5] == "1";
+                            ini.conectado = true;
+
+                        }
+                    }
+                    else if (tipo == "SHOT" && dados.Length == 7 && int.TryParse(dados[0], out int id_atirador))
+                    {
+                        if (inimigos.TryGetValue(id_atirador, out var atirador) && !atirador.atirando)
+                        {
+                            atirador.cord_de_ini = new Vector3(
+                                float.Parse(dados[1], CultureInfo.InvariantCulture),
+                                float.Parse(dados[2], CultureInfo.InvariantCulture),
+                                float.Parse(dados[3], CultureInfo.InvariantCulture)
+                            );
+                            atirador.cord_de_fim = new Vector3(
+                                float.Parse(dados[4], CultureInfo.InvariantCulture),
+                                float.Parse(dados[5], CultureInfo.InvariantCulture),
+                                float.Parse(dados[6], CultureInfo.InvariantCulture)
+                            );
+                            atirador.atirando = true;
+                            atirador.time_tiro = 0;
+                        }
+                    }
+                    else if (tipo == "HIT" && dados.Length == 2 && int.TryParse(dados[1], out int id_atingido))
+                    {
+                        if (inimigos.TryGetValue(id_atingido, out var atingido))
+                        {
+                            atingido.mini_imuni.Item2 = 0.2f;
+                        }
+                    }
+                    else if (tipo == "KILL" && dados.Length == 2 && int.TryParse(dados[1], out int id_morto))
+                    {
+                        if (inimigos.TryGetValue(id_morto, out var morto))
+                        {
+                            morto.vida = 0;
+                            morto.act_shield = false;
+                            morto.time_mort = 0f;
+                        }
+                    }
+                }
             }
 
             while (!Raylib.WindowShouldClose() && jojo.vida > 0 && teste)
@@ -1131,7 +1260,7 @@ class SimpleShot
                 // if (dano> 1){jojo.vida -= 1;dano = 0;}
                 jojo.cair(dt);
                 jojo.pisar(plat);
-                jojo.colectItem(orbs);
+                // jojo.colectItem(orbs);
                 
                 
                 if (Raylib.IsKeyPressed(KeyboardKey.Left)) jojo.olhando = jojo.olhando - 1 >= 0?jojo.olhando - 1:Direcao.FrenteE;
@@ -1250,6 +1379,12 @@ class SimpleShot
                     if (time_tiro > 0.25f) {jojo.atirando = false;time_tiro=0;}
                 }
 
+                foreach (var i in orbs)
+                {
+                    if(Cubo.Distancia(jojo.hitbox[0],i.hitbox) > 35 || i.coletado) continue;
+                    i.aparecer();
+                }
+
                 Raylib.DrawSphere(jojo.onde, -33.0f, new Color(48, 50, 164,255)); 
                 Raylib.DrawSphere(jojo.onde, -30.0f, new Color(48, 50, 164, 160)); 
                 Raylib.DrawSphere(jojo.onde, -26.0f, new Color(48, 50, 164, 80));
@@ -1257,12 +1392,6 @@ class SimpleShot
                 foreach (var i in plat)
                 {
                     if (Cubo.Distancia(jojo.hitbox[0], i.hitbox[0])> 31f || i.tipo != 4) continue;
-                    i.aparecer();
-                }
-
-                foreach (var i in orbs)
-                {
-                    if(Cubo.Distancia(jojo.hitbox[0],i.hitbox) > 35 || i.coletado) continue;
                     i.aparecer();
                 }
 
@@ -1283,10 +1412,16 @@ class SimpleShot
 
                 Raylib.EndDrawing();
             }
+            
             while (!Raylib.WindowShouldClose() && jojo.vida <= 0)
             {
-                if (Raylib.IsKeyDown(KeyboardKey.Space)) Reset(); 
-
+                Vector2 mouse_pos = Raylib.GetMousePosition();
+                if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
+                {
+                    Back.cor = Color.Red;
+                    Back.textC = Color.White;
+                    if(Raylib.IsMouseButtonPressed(0)) {Reset(); foreach (var o in orbs){o.coletado=false;}}
+                } else {Back.cor = Color.DarkGray;Back.textC = Color.Black;}
 
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(Color.Black);
@@ -1295,16 +1430,26 @@ class SimpleShot
             }
             
         }
+        if (rede.conectado) rede.Enviar($"DISCONNECT:{jojo.id}:{token}");
         Raylib.CloseWindow();
     }
     public static void Reset()
     {
-        jojo = new(new Vector3(0.0f, 30f, 0.0f), 3)
-        {
-            olhando = Direcao.Frente
-        };
+        if (rede.conectado) rede.Enviar($"DISCONNECT:{jojo.id}:{token}");
+        rede.conectado = false;
+        jojo = new(new Vector3(0.0f, 1.35f, 0.0f), 3, false); // false = jogador local!
+        login = false;
+        create = false;
+        logado = false;
+        text = "";
+        token = "";
+        em_partida = false;
+        aguardando = false;
+        sala = false;
+        T = new(new(260, 200));
+        S = new(new(260, 280));
     }
-    static (Vector3 pos, Direcao dir) PosicaoInicial(int id) => id switch
+    static (Vector3 pos, Direcao dir) PosInic(int id) => id switch
     {
         1 => (new(314.0f, 1.35f, 289.0f), Direcao.Esquerda),
         2 => (new(300.0f, 1.35f, 228.0f), Direcao.Esquerda),
