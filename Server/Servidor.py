@@ -22,7 +22,7 @@ tokens_ativos = {}
 tokens_pendentes = {}
 tokens_lock = threading.Lock()
 ids_ativos = {}
-LIMITE= 50
+LIMITE= 44
 partida_iniciada = False
 VALIDADE_TOKEN = 120
 
@@ -179,7 +179,7 @@ def servidor_login():
                     jogador_id,
                     time.monotonic() + VALIDADE_TOKEN
                 )
-            conn.sendall(f"LOGIN_OK:{jogador_id}:{token}".encode('utf-8'))
+            conn.sendall(f"LOGIN_OK:{token}|{jogador_id}".encode('utf-8'))
 thread_login = threading.Thread(target=servidor_login, daemon=True)
 thread_login.start()
 thread_comandos = threading.Thread(target=comandos_servidor, daemon=True)
