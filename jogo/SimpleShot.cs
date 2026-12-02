@@ -1373,10 +1373,10 @@ class SimpleShot
 
                 if (jojo.atirando)
                 {
-                    time_tiro += dt;
+                    jojo.time_tiro += dt;
                     Raylib.DrawLine3D(jojo.cord_de_ini,jojo.cord_de_fim,Color.Orange);
                     Raylib.DrawSphere(jojo.cord_de_fim,0.09f,Color.Orange);
-                    if (time_tiro > 0.25f) {jojo.atirando = false;time_tiro=0;}
+                    if (jojo.time_tiro > 0.25f) {jojo.atirando = false;jojo.time_tiro=0;}
                 }
 
                 foreach (var i in orbs)
