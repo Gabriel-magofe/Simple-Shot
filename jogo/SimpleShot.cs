@@ -537,6 +537,7 @@ class SimpleShot
     {
 
         Raylib.InitWindow(900, 750, "SimpleShot");
+        Raylib.InitAudioDevice();
 
         Camera3D camera = new()
         {
@@ -549,6 +550,11 @@ class SimpleShot
 
         Vector3 camera_offset;
         Vector3 jo_offset;
+
+        Music menu = Raylib.LoadMusicStream("Musica/Sans.mp3");
+        Raylib.SetMusicVolume(menu, 1f);
+        // Music derrota = Raylib.
+        Music music_act = menu;
         
         Cubo chao = new(new(0.0f, 0.0f, 0.0f),new(640.0f, 0.2f, 640.0f),1);
 
@@ -753,16 +759,17 @@ class SimpleShot
         
         var teste = false;
 
-        
-
         Dictionary<int,Player> inimigos = [];
 
+        Raylib.PlayMusicStream(music_act);
         // float dano = 0;
         Raylib.SetTargetFPS(60);
         while (!Raylib.WindowShouldClose())
         {
+            TrocarM(ref music_act,menu);
             while (!Raylib.WindowShouldClose() && !logado)
             {
+                Raylib.UpdateMusicStream(music_act);
                 Vector2 mouse_pos = Raylib.GetMousePosition();
                 if (Raylib.CheckCollisionPointRec(mouse_pos, Log.rec))
                 {
@@ -784,6 +791,7 @@ class SimpleShot
             }
             while (!Raylib.WindowShouldClose() && login)
             {
+                Raylib.UpdateMusicStream(music_act);
                 Vector2 mouse_pos = Raylib.GetMousePosition();
                 // botoes
                 if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
@@ -863,6 +871,7 @@ class SimpleShot
 
             while (!Raylib.WindowShouldClose() && create)
             {
+                Raylib.UpdateMusicStream(music_act);
                 Vector2 mouse_pos = Raylib.GetMousePosition();
                 // botoes
                 if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
@@ -928,6 +937,7 @@ class SimpleShot
 
             while (!Raylib.WindowShouldClose() && aguardando)
             {
+                Raylib.UpdateMusicStream(music_act);
                 Vector2 mouse_pos = Raylib.GetMousePosition();
                 foreach (var msg in rede.ReceberTodos())
                 {
@@ -1431,7 +1441,19 @@ class SimpleShot
             
         }
         if (rede.conectado) rede.Enviar($"DISCONNECT:{jojo.id}:{token}");
+        
+        Raylib.UnloadMusicStream(menu);
+        Raylib.CloseAudioDevice();
         Raylib.CloseWindow();
+    }
+    static void TrocarM(ref Music atual, Music nova)
+    {
+        if (atual.Stream.Buffer == nova.Stream.Buffer && Raylib.IsMusicStreamPlaying(atual))
+            return;
+
+        Raylib.StopMusicStream(atual);
+        atual = nova;
+        Raylib.PlayMusicStream(atual);
     }
     public static void Reset()
     {
