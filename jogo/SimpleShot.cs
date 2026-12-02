@@ -514,7 +514,7 @@ public record struct Botao(Vector2 pos, Vector2 size, Color cor, string text)
 
 class SimpleShot
 {
-    static Player jojo = new(new(0f, 1f, 0f), 3,false);
+    static Player jojo = new(new(0f, 1f, 0f), 0,false);
 
     static TextBox T = new(new(260,200));
     static TextBox S = new(new(260,280));
@@ -553,6 +553,7 @@ class SimpleShot
 
         Music menu = Raylib.LoadMusicStream("Musica/Sans.mp3");
         Raylib.SetMusicVolume(menu, 1f);
+        Music derrota = Raylib.LoadMusicStream("Musica/meme-final-credit.mp3");
         // Music derrota = Raylib.
         Music music_act = menu;
         
@@ -1179,7 +1180,7 @@ class SimpleShot
                 Raylib.DrawRectangleV(new Vector2(850, 60 + (30*3 - 30*jojo.vida)>=60?60 + (30*3 - 30*jojo.vida):60),new Vector2(20, 30*jojo.vida<=90?30*jojo.vida:90f), jojo.vida>1 ? Color.Lime: Color.Red);
                 
                 Raylib.DrawRectangleV(new Vector2(48, 58 ),new Vector2(24, 94), Color.Black);
-                Raylib.DrawRectangleV(new Vector2(50, 60f +(90f - (90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)))),new Vector2(20,  90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)), jojo.act_shield? new(193,249,255):jojo.shield>4? Color.Blue:new(126,236,255));
+                Raylib.DrawRectangleV(new Vector2(50, 60f +(90f - (90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)))),new Vector2(20,  90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)), jojo.act_shield? new(193,249,255,255):jojo.shield>4? Color.Blue:new(126,236,255,255));
                 Raylib.DrawText($"Shield", 32, 155, 20, Color.DarkGray);
 
                 Raylib.DrawText($"X: {(int)jojo.onde.X};Y: {(int)jojo.onde.Y};Z: {(int)jojo.onde.Z}", 10, 10, 20, Color.DarkGray);
@@ -1413,7 +1414,7 @@ class SimpleShot
                 Raylib.DrawRectangleV(new Vector2(850, 60 + (30*3 - 30*jojo.vida)>=60?60 + (30*3 - 30*jojo.vida):60),new Vector2(20, 30*jojo.vida<=90?30*jojo.vida:90f), jojo.vida>1 ? Color.Lime: Color.Red);
                 
                 Raylib.DrawRectangleV(new Vector2(48, 58 ),new Vector2(24, 94), Color.Black);
-                Raylib.DrawRectangleV(new Vector2(50, 60f +(90f - (90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)))),new Vector2(20,  90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)), jojo.act_shield? new(193,249,255):jojo.shield>4? Color.Blue:new(126,236,255));
+                Raylib.DrawRectangleV(new Vector2(50, 60f +(90f - (90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)))),new Vector2(20,  90f*Math.Clamp(jojo.shield / jojo.max_shield, 0f, 1f)), jojo.act_shield? new(193,249,255,255):jojo.shield>4? Color.Blue:new(126,236,255,255));
                 Raylib.DrawText($"Shield", 32, 155, 20, Color.DarkGray);
 
                 Raylib.DrawText($"X: {(int)jojo.onde.X};Y: {(int)jojo.onde.Y};Z: {(int)jojo.onde.Z}", 10, 10, 20, Color.DarkGray);
@@ -1425,6 +1426,9 @@ class SimpleShot
             
             while (!Raylib.WindowShouldClose() && jojo.vida <= 0)
             {
+                TrocarM(ref music_act,derrota);
+                Raylib.UpdateMusicStream(music_act);
+
                 Vector2 mouse_pos = Raylib.GetMousePosition();
                 if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
                 {
@@ -1436,6 +1440,7 @@ class SimpleShot
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(Color.Black);
                 Raylib.DrawText($"Você Perdeu", 250, 220, 40, Color.White);
+                Back.Desenhar();
                 Raylib.EndDrawing();
             }
             
@@ -1443,11 +1448,13 @@ class SimpleShot
         if (rede.conectado) rede.Enviar($"DISCONNECT:{jojo.id}:{token}");
         
         Raylib.UnloadMusicStream(menu);
+        Raylib.UnloadMusicStream(derrota);
         Raylib.CloseAudioDevice();
         Raylib.CloseWindow();
     }
     static void TrocarM(ref Music atual, Music nova)
     {
+        if (nova.Stream.Buffer == IntPtr.Zero) return;
         if (atual.Stream.Buffer == nova.Stream.Buffer && Raylib.IsMusicStreamPlaying(atual))
             return;
 
