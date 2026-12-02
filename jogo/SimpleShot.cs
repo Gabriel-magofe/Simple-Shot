@@ -3,10 +3,7 @@ using System.Net;
 using System.Numerics;
 using System.Text;
 using System.Globalization;
-
-// using System.Runtime.Intrinsics.Arm;
-
-// using System.Runtime.Serialization;
+using System.Security.Cryptography;
 using Raylib_cs;
 using Color = Raylib_cs.Color;
 
@@ -145,6 +142,7 @@ class Player : Cubo
     public int id;
     public bool conectado = false;
     public bool atirando = false;
+    public bool acertooou = false;
     public float time_tiro = 0;
     public float munição = 3;
     public float golpear = 1;
@@ -313,6 +311,7 @@ class Player : Cubo
         }
         foreach(var i in a.Values)
         {
+            if (i.acertooou) continue;
             if (i.atirando)
             {
                 if (Distancia(hitbox[0],new BoundingBox(i.cord_de_ini,i.cord_de_ini)) > 35 || Distancia(hitbox[0],new BoundingBox(i.cord_de_fim,i.cord_de_fim)) > 35 || !i.conectado) continue;
@@ -331,6 +330,7 @@ class Player : Cubo
                     {
                         vida -=1;
                         mini_imuni = (true,0);
+                        i.acertooou = true;
                         if (vida > 0)
                         {
                             rede.Enviar($"HIT:{i.id}|{id}");
@@ -338,6 +338,7 @@ class Player : Cubo
                         else
                         {
                             rede.Enviar($"KILL:{i.id}|{id}");
+                            SimpleShot.pos_partida = SimpleShot.vivos;
                         }
                     }
                 }
@@ -529,6 +530,14 @@ class SimpleShot
     static bool aguardando = false;
     static bool sala = false;
 
+    static int dano = 0;
+    static int p_kill = 0;
+    public static int pos_partida = 0;
+    public static int vivos = 3;
+    static string result = "";
+    static string pontos_totais = "0";
+    static string vitorias = "0";
+
     static string ip = "127.0.0.1";
     static int porta = 5006;
     static RedeUDP rede = new(ip, 5005);
@@ -554,6 +563,11 @@ class SimpleShot
         Music menu = Raylib.LoadMusicStream("Musica/Sans.mp3");
         Raylib.SetMusicVolume(menu, 1f);
         Music derrota = Raylib.LoadMusicStream("Musica/meme-final-credit.mp3");
+        Music vict = Raylib.LoadMusicStream("Musica/Giorno_s Theme_ but only the best part(MP3_160K).mp3");
+        Music partM =  Raylib.LoadMusicStream("Musica/Michael-Jackson-Bad-_Shortened-Version_.ogg");
+        // Music partM = menu;
+        Music v2 =  Raylib.LoadMusicStream("Musica/ASGORE.ogg");
+        // Music v2 = vict;
         // Music derrota = Raylib.
         Music music_act = menu;
         
@@ -879,7 +893,7 @@ class SimpleShot
                 {
                     Back.cor = Color.Red;
                     Back.textC = Color.White;
-                    if(Raylib.IsMouseButtonPressed(0)) {create=false;T.text = "";S.text = "";break;}
+                    if(Raylib.IsMouseButtonPressed(0) || Raylib.IsKeyPressed(KeyboardKey.K)) {create=false;T.text = "";S.text = "";break;}
                 } else {Back.cor = Color.DarkGray;Back.textC = Color.Black;}
 
                 if (Raylib.CheckCollisionPointRec(mouse_pos, V.rec))
@@ -991,6 +1005,15 @@ class SimpleShot
             
             while (!Raylib.WindowShouldClose() && jojo.vida > 0 && em_partida)
             {
+                if (vivos > 2)
+                {
+                    TrocarM(ref music_act, partM);
+                    Raylib.UpdateMusicStream(music_act);
+                } else
+                {
+                    TrocarM(ref music_act, v2);
+                    Raylib.UpdateMusicStream(music_act);
+                }
                 float dt = Raylib.GetFrameTime();
                 // dano += 1 * dt;
                 // if (dano> 1){jojo.vida -= 1;dano = 0;}
@@ -1007,11 +1030,7 @@ class SimpleShot
                     jojo.munição -= 1;
                     jojo.ataque(plat);
 
-                    rede.Enviar(string.Format(CultureInfo.InvariantCulture,
-                        "SHOT:{0}|{1:F2}|{2:F2}|{3:F2}|{4:F2}|{5:F2}|{6:F2}",
-                        jojo.id,
-                        jojo.cord_de_ini.X, jojo.cord_de_ini.Y, jojo.cord_de_ini.Z,
-                        jojo.cord_de_fim.X, jojo.cord_de_fim.Y, jojo.cord_de_fim.Z));
+                    rede.Enviar(string.Format(CultureInfo.InvariantCulture, "SHOT:{0}|{1:F2}|{2:F2}|{3:F2}|{4:F2}|{5:F2}|{6:F2}", jojo.id, jojo.cord_de_ini.X, jojo.cord_de_ini.Y, jojo.cord_de_ini.Z, jojo.cord_de_fim.X, jojo.cord_de_fim.Y, jojo.cord_de_fim.Z));
                 }
                 if (Raylib.IsKeyPressed(KeyboardKey.V) && !jojo.act_shield && jojo.shield >= 3) jojo.act_shield = true;
                 
@@ -1091,7 +1110,7 @@ class SimpleShot
 
                 if (jojo.munição < 3) jojo.munição += jojo.munição>= 1?0.85f * dt:0.48f * dt;
 
-                if (jojo.onde.Y < -40) jojo.vida -= 1;
+                // if (jojo.onde.Y < -40) jojo.vida -= 1;
 
                 if (jojo.act_shield)
                 {
@@ -1187,12 +1206,12 @@ class SimpleShot
                 Raylib.DrawText($"tiros: {(int)jojo.munição}/3", 10, 30, 20, Color.DarkGray);
                 Raylib.DrawText($"{jojo.vida}/3", 835, 155, 20, Color.DarkGray);
 
+                Raylib.DrawText($"Jogadores restantes: {vivos}", 325, 10, 20, Color.DarkGray);
+                Raylib.DrawText($"Kills: {p_kill}", 410, 27, 20, Color.DarkGray);
+
                 Raylib.EndDrawing();
 
-                rede.Enviar(string.Format(CultureInfo.InvariantCulture,
-                "STATE:{0}|{1:F2}|{2:F2}|{3:F2}|{4}|{5}",
-                jojo.id, jojo.onde.X, jojo.onde.Y, jojo.onde.Z,
-                (int)jojo.olhando, jojo.act_shield ? 1 : 0));
+                rede.Enviar(string.Format(CultureInfo.InvariantCulture, "STATE:{0}|{1:F2}|{2:F2}|{3:F2}|{4}|{5}", jojo.id, jojo.onde.X, jojo.onde.Y, jojo.onde.Z, (int)jojo.olhando, jojo.act_shield ? 1 : 0));
 
                 foreach (var msg in rede.ReceberTodos())
                 {
@@ -1202,6 +1221,33 @@ class SimpleShot
                         {
                             if (num_item >= 1 && num_item <= orbs.Count)
                                 orbs[num_item - 1].coletado = true;
+                        }
+                        continue;
+                    }
+                    if (msg.StartsWith("PLAYERS:"))
+                    {
+                        if (int.TryParse(msg.Substring("PLAYERS:".Length), out int qtd))
+                        {
+                            vivos = qtd;
+                        }
+                        continue;
+                    }
+                    if (msg.StartsWith("RESULT:"))
+                    {
+                        string[] res = msg.Substring("RESULT:".Length).Split('|');
+                        if (res.Length >= 5)
+                        {
+                            result = res[0];
+                            p_kill = int.Parse(res[1]);
+                            pontos_totais = res[2];
+                            vitorias = res[3];
+                            
+
+                            if (result == "VITORIA")
+                            {
+                                pos_partida = 1;
+                                em_partida = false;
+                            }
                         }
                         continue;
                     }
@@ -1242,25 +1288,38 @@ class SimpleShot
                                 float.Parse(dados[6], CultureInfo.InvariantCulture)
                             );
                             atirador.atirando = true;
+                            atirador.acertooou = false;
                             atirador.time_tiro = 0;
                         }
                     }
-                    else if (tipo == "HIT" && dados.Length == 2 && int.TryParse(dados[1], out int id_atingido))
+                    else if (tipo == "HIT" && dados.Length == 2 && int.TryParse(dados[0], out int id_atirador_h) && int.TryParse(dados[1], out int id_atingido))
                     {
                         if (inimigos.TryGetValue(id_atingido, out var atingido))
                         {
                             atingido.mini_imuni.Item2 = 0.2f;
                         }
+                        if (id_atirador_h == jojo.id)
+                        {
+                            dano++;
+                        }
                     }
-                    else if (tipo == "KILL" && dados.Length == 2 && int.TryParse(dados[1], out int id_morto))
+                    else if (tipo == "KILL" && dados.Length == 2 && int.TryParse(dados[0], out int id_eliminador) && int.TryParse(dados[1], out int id_eliminado))
                     {
-                        if (inimigos.TryGetValue(id_morto, out var morto))
+                        if (id_eliminador == jojo.id)
+                        {
+                            p_kill++;
+                            dano++;
+                            jojo.vida++;
+                            if (jojo.vida >= 5) jojo.vida = 5;
+                        }
+                        if (inimigos.TryGetValue(id_eliminado, out var morto))
                         {
                             morto.vida = 0;
                             morto.act_shield = false;
                             morto.time_mort = 0f;
                         }
                     }
+
                 }
             }
 
@@ -1424,8 +1483,22 @@ class SimpleShot
                 Raylib.EndDrawing();
             }
             
-            while (!Raylib.WindowShouldClose() && jojo.vida <= 0)
+            while (!Raylib.WindowShouldClose() && jojo.vida <= 0 && result != "VITORIA")
             {
+                foreach (var msg in rede.ReceberTodos())
+                {
+                    if (msg.StartsWith("RESULT:"))
+                    {
+                        string[] res = msg.Substring("RESULT:".Length).Split('|');
+                        if (res.Length >= 5)
+                        {
+                            result = res[0];
+                            p_kill = int.Parse(res[1]);
+                            pontos_totais = res[2];
+                            vitorias = res[3];
+                        }
+                    }
+                }
                 TrocarM(ref music_act,derrota);
                 Raylib.UpdateMusicStream(music_act);
 
@@ -1439,7 +1512,30 @@ class SimpleShot
 
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(Color.Black);
-                Raylib.DrawText($"Você Perdeu", 250, 220, 40, Color.White);
+                Raylib.DrawText($"YOU DIE!", 310, 190, 60, Color.White);
+                Raylib.DrawText($"Dados da partida [ Colocação: {pos_partida} | kills: {p_kill} | Dano: {dano} ]",10,500,20,Color.White);
+                Raylib.DrawText($"Carreira [ Pontuação total: {pontos_totais} | vitórias: {vitorias} ]",10,540,20,Color.White);
+                Back.Desenhar();
+                Raylib.EndDrawing();
+            }
+            while (!Raylib.WindowShouldClose() && result == "VITORIA")
+            {
+                TrocarM(ref music_act,vict);
+                Raylib.UpdateMusicStream(music_act);
+
+                Vector2 mouse_pos = Raylib.GetMousePosition();
+                if (Raylib.CheckCollisionPointRec(mouse_pos, Back.rec))
+                {
+                    Back.cor = Color.Red;
+                    Back.textC = Color.White;
+                    if(Raylib.IsMouseButtonPressed(0)) {Reset(); foreach (var o in orbs){o.coletado=false;}}
+                } else {Back.cor = Color.DarkGray;Back.textC = Color.Black;}
+
+                Raylib.BeginDrawing();
+                Raylib.ClearBackground(new Color(255,127,39,255));
+                Raylib.DrawText($"YOU WIN!", 310, 190, 60, Color.Gold);
+                Raylib.DrawText($"Dados da partida [ Colocação: {pos_partida} | kills: {p_kill} | Dano: {dano} ]",10,500,20, Color.Gold);
+                Raylib.DrawText($"Carreira [ Pontuação total: {pontos_totais} | vitórias: {vitorias} ]",10,540,20, Color.Gold);
                 Back.Desenhar();
                 Raylib.EndDrawing();
             }
@@ -1449,6 +1545,9 @@ class SimpleShot
         
         Raylib.UnloadMusicStream(menu);
         Raylib.UnloadMusicStream(derrota);
+        Raylib.UnloadMusicStream(v2);
+        Raylib.UnloadMusicStream(vict);
+        Raylib.UnloadMusicStream(partM);
         Raylib.CloseAudioDevice();
         Raylib.CloseWindow();
     }
@@ -1467,7 +1566,7 @@ class SimpleShot
     {
         if (rede.conectado) rede.Enviar($"DISCONNECT:{jojo.id}:{token}");
         rede.conectado = false;
-        jojo = new(new Vector3(0.0f, 1.35f, 0.0f), 3, false); // false = jogador local!
+        jojo = new(new Vector3(0.0f, 1.35f, 0.0f), 3, false);
         login = false;
         create = false;
         logado = false;
@@ -1476,6 +1575,11 @@ class SimpleShot
         em_partida = false;
         aguardando = false;
         sala = false;
+        dano = 0;
+        p_kill = 0;
+        pos_partida = 0;
+        vivos = 3;
+        result = "";
         T = new(new(260, 200));
         S = new(new(260, 280));
     }
@@ -1531,6 +1635,13 @@ class SimpleShot
 
         _ => (new(0f, 1.35f, 0f), Direcao.Frente)
     };
+    
+    static string HashSenha(string senha, string nome)
+    {
+        byte[] bytes = Encoding.UTF8.GetBytes($"{nome.ToLowerInvariant()}:{senha}");
+        byte[] hash = SHA256.HashData(bytes);
+        return Convert.ToHexString(hash).ToLowerInvariant();
+    }
     static (bool sucesso, string retorno, int ID) EnviarLoginTCP(string ip, int porta,string comando, string nome, string senha)
     {
         try
@@ -1542,7 +1653,7 @@ class SimpleShot
             }
 
             using NetworkStream stream = client.GetStream();
-            byte[] dados_envio = Encoding.UTF8.GetBytes($"{comando}:{nome}:{senha}");
+            byte[] dados_envio = Encoding.UTF8.GetBytes($"{comando}:{nome}:{HashSenha(senha,nome)}");
             stream.Write(dados_envio, 0, dados_envio.Length);
 
             byte[] buffer = new byte[1024];
