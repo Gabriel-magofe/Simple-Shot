@@ -2,3 +2,6 @@ venv
 .env
 teste.py
 __pycache__/
+jogo/obj/
+**/bin/
+**/obj/
