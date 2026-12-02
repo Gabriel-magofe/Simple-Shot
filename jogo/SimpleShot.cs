@@ -1646,6 +1646,10 @@ class SimpleShot
     {
         try
         {
+            if (string.IsNullOrWhiteSpace(nome) || string.IsNullOrWhiteSpace(senha))
+            {
+                return (false, "Preencha nome e senha.", 0);
+            }
             using TcpClient client = new();
             if (!client.ConnectAsync(ip, porta).Wait(3000))
             {

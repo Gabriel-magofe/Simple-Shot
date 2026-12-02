@@ -93,7 +93,7 @@ def enviar_resumo(addr_cli, resultado):
         return
 
     mensagem = (
-        f"RESULT:{resultado}|{abates}|{jogador[6]}|"
+        f"RESULT:{resultado}|{abates}|{jogador[3]}|"
         f"{jogador[4]}|{jogador[5]}"
     )
     s.sendto(mensagem.encode("utf-8"), addr_cli)
