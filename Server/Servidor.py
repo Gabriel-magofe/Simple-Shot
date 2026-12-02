@@ -98,6 +98,17 @@ def enviar_resumo(addr_cli, resultado):
     )
     s.sendto(mensagem.encode("utf-8"), addr_cli)
 
+def notificar_jogadores_vivos():
+    with tokens_lock:
+        quantidade_jogadores = sum(
+            1 for endereco in participantes_partida
+            if endereco in gamers and endereco not in jogadores_mortos
+        )
+        clientes_partida = list(gamers)
+    mensagem_jogadores = f"PLAYERS:{quantidade_jogadores}".encode("utf-8")
+    for endereco in clientes_partida:
+        s.sendto(mensagem_jogadores, endereco)
+
 def registrar_morte(addr_cli, id_atacante=None):
     with tokens_lock:
         if (
@@ -150,6 +161,7 @@ def registrar_morte(addr_cli, id_atacante=None):
         Banco.registrar_vitoria(nome_vencedor)
         Banco.adicionar_pontos(nome_vencedor, pontos_vencedor)
         enviar_resumo(vencedor, "VITORIA")
+    notificar_jogadores_vivos()
     return True
 
 def liberar_nova_partida():
@@ -198,6 +210,7 @@ def player_out(addr_cli, token):
     s.sendto(str(status).encode('utf-8'), addr_cli)
     if status == 200 and registrar_derrota:
         liberar_nova_partida()
+    notificar_jogadores_vivos()
     return status
 
 def iniciar_partida():
@@ -219,6 +232,7 @@ def iniciar_partida():
         pontuação.clear()
     for endereco in jogadores:
         s.sendto(b"START", endereco)
+    notificar_jogadores_vivos()
     print("Partida iniciada.")
 
 def comandos_servidor():
@@ -403,16 +417,7 @@ while True:
         for endereco in jogadores:
             if endereco != addr_cli:
                 s.sendto(mensagem, endereco)
-        if tipo == "STATE":
-            with tokens_lock:
-                quantidade_jogadores = sum(
-                    1 for endereco in participantes_partida
-                    if endereco in gamers and endereco not in jogadores_mortos
-                )
-                clientes_partida = list(gamers)
-            mensagem_jogadores = f"PLAYERS:{quantidade_jogadores}".encode("utf-8")
-            for endereco in clientes_partida:
-                s.sendto(mensagem_jogadores, endereco)
+        
     except KeyboardInterrupt:
         print("\nDesligando...")
         break

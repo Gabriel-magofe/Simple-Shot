@@ -520,6 +520,7 @@ class SimpleShot
     static TextBox T = new(new(260,200));
     static TextBox S = new(new(260,280));
 
+    static bool teste = false;
     static public bool login = false;
     static bool create = false;
     static bool logado = false;
@@ -771,21 +772,22 @@ class SimpleShot
         Botao Back = new(new Vector2(60, 60), new Vector2(80, 40), Color.DarkGray, "×");
         Botao V = new(new Vector2(620, 285), new Vector2(40, 40), Color.DarkGray, "o");
         Botao Send = new(new Vector2(372.5f, 400), new Vector2(155, 75), Color.DarkGreen, "Enviar");
-        
-        var teste = false;
+    
 
         Dictionary<int,Player> inimigos = [];
 
         Raylib.PlayMusicStream(music_act);
         // float dano = 0;
         Raylib.SetTargetFPS(60);
+        float timer_rede = 0;
         while (!Raylib.WindowShouldClose())
         {
             TrocarM(ref music_act,menu);
-            while (!Raylib.WindowShouldClose() && !logado)
+            while (!Raylib.WindowShouldClose() && !logado && !teste)
             {
                 Raylib.UpdateMusicStream(music_act);
                 Vector2 mouse_pos = Raylib.GetMousePosition();
+                if (Raylib.IsKeyPressed(KeyboardKey.K)){teste = true; jojo = new(new(0f, 1f, 0f), 3,false);}
                 if (Raylib.CheckCollisionPointRec(mouse_pos, Log.rec))
                 {
                     Log.cor = Color.Gray;
@@ -800,6 +802,7 @@ class SimpleShot
 
                 Raylib.BeginDrawing();
                 Raylib.ClearBackground(Color.Blue);
+                Raylib.DrawText("aperte 'K' para testar",10,700,20,Color.DarkGray);
                 Log.Desenhar();
                 Criar.Desenhar();
                 Raylib.EndDrawing();
@@ -954,6 +957,15 @@ class SimpleShot
             {
                 Raylib.UpdateMusicStream(music_act);
                 Vector2 mouse_pos = Raylib.GetMousePosition();
+                float dt = Raylib.GetFrameTime();
+                timer_rede += dt;
+                if (timer_rede >= 0.5f)
+                {
+                    timer_rede = 0;
+                    rede.Enviar($"CONNECT:{jojo.id}:{token}");
+                }
+
+
                 foreach (var msg in rede.ReceberTodos())
                 {
                     if (msg == "200")
@@ -1211,8 +1223,12 @@ class SimpleShot
 
                 Raylib.EndDrawing();
 
-                rede.Enviar(string.Format(CultureInfo.InvariantCulture, "STATE:{0}|{1:F2}|{2:F2}|{3:F2}|{4}|{5}", jojo.id, jojo.onde.X, jojo.onde.Y, jojo.onde.Z, (int)jojo.olhando, jojo.act_shield ? 1 : 0));
-
+                timer_rede += dt;
+                if (timer_rede >= 0.04f)
+                {
+                    timer_rede = 0f;
+                    rede.Enviar(string.Format(CultureInfo.InvariantCulture, "STATE:{0}|{1:F2}|{2:F2}|{3:F2}|{4}|{5}", jojo.id, jojo.onde.X, jojo.onde.Y, jojo.onde.Z, (int)jojo.olhando, jojo.act_shield ? 1 : 0));
+                }
                 foreach (var msg in rede.ReceberTodos())
                 {
                     if (msg.StartsWith("I") && msg.EndsWith(":true"))
@@ -1325,18 +1341,22 @@ class SimpleShot
 
             while (!Raylib.WindowShouldClose() && jojo.vida > 0 && teste)
             {
+                TrocarM(ref music_act, partM);
+                Raylib.UpdateMusicStream(music_act);
                 float dt = Raylib.GetFrameTime();
                 // dano += 1 * dt;
                 // if (dano> 1){jojo.vida -= 1;dano = 0;}
                 jojo.cair(dt);
                 jojo.pisar(plat);
-                // jojo.colectItem(orbs);
+                jojo.colectItem(orbs,rede);
                 
                 
                 if (Raylib.IsKeyPressed(KeyboardKey.Left)) jojo.olhando = jojo.olhando - 1 >= 0?jojo.olhando - 1:Direcao.FrenteE;
                 if (Raylib.IsKeyPressed(KeyboardKey.Right)) jojo.olhando = jojo.olhando + 1 <= Direcao.FrenteE?jojo.olhando + 1:Direcao.Frente;
                 if (Raylib.IsKeyPressed(KeyboardKey.Space) && !jojo.atirando && jojo.munição >= 1) { jojo.atirando = true; jojo.munição -= 1;jojo.ataque(plat);}
                 if (Raylib.IsKeyPressed(KeyboardKey.V) && !jojo.act_shield && jojo.shield >= 3) jojo.act_shield = true;
+                if (Raylib.IsKeyPressed(KeyboardKey.K)) {teste = false; result = "VITORIA";}
+                if (Raylib.IsKeyPressed(KeyboardKey.J)) {teste = false; jojo.vida = 0;}
                 
                 if (Raylib.IsKeyDown(KeyboardKey.W)) {jojo.mover(dt, 0,plat); jojo.acl = true;}
                 if (Raylib.IsKeyDown(KeyboardKey.S)) {jojo.mover(dt, 1, plat); jojo.acl = true;}
@@ -1349,6 +1369,7 @@ class SimpleShot
                     if (jojo.saut_carga > 66f) jojo.saut_carga = 66f;
                     
                 }
+
                 else if (Raylib.IsKeyReleased(KeyboardKey.Up) && jojo.saut_carregando) {jojo.pulando = true; jojo.saut_carregando = false;}
                 if (jojo.pulando) {jojo.Pulo(dt); jojo.aiMinhaCabeca(plat);}
 
@@ -1479,6 +1500,8 @@ class SimpleShot
                 Raylib.DrawText($"X: {(int)jojo.onde.X};Y: {(int)jojo.onde.Y};Z: {(int)jojo.onde.Z}", 10, 10, 20, Color.DarkGray);
                 Raylib.DrawText($"tiros: {(int)jojo.munição}/3", 10, 30, 20, Color.DarkGray);
                 Raylib.DrawText($"{jojo.vida}/3", 835, 155, 20, Color.DarkGray);
+                Raylib.DrawText($"Vencer: 'K'", 325, 10, 20, Color.DarkGray);
+                Raylib.DrawText($"Perder: 'J'", 325, 27, 20, Color.DarkGray);
 
                 Raylib.EndDrawing();
             }
@@ -1570,6 +1593,7 @@ class SimpleShot
         login = false;
         create = false;
         logado = false;
+        teste = false;
         text = "";
         token = "";
         em_partida = false;
