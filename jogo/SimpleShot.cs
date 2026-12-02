@@ -514,7 +514,7 @@ public record struct Botao(Vector2 pos, Vector2 size, Color cor, string text)
 
 class SimpleShot
 {
-    static Player jojo = new(new(0f, 1f, 0f), 0,false);
+    static Player jojo = new(new(0f, 1f, 0f), 3,false);
 
     static TextBox T = new(new(260,200));
     static TextBox S = new(new(260,280));
@@ -1458,7 +1458,8 @@ class SimpleShot
         if (atual.Stream.Buffer == nova.Stream.Buffer && Raylib.IsMusicStreamPlaying(atual))
             return;
 
-        Raylib.StopMusicStream(atual);
+        if (atual.Stream.Buffer != IntPtr.Zero)
+            Raylib.StopMusicStream(atual);
         atual = nova;
         Raylib.PlayMusicStream(atual);
     }
