@@ -1,7 +1,5 @@
 import mysql.connector 
 from mysql.connector import Error
-import bcrypt
-import bcrypt
 
 def criar_conexao():
     try:
@@ -15,16 +13,6 @@ def criar_conexao():
             return conexao
     except Error as e:
         print(f"Erro ao conectar ao banco de dados: {e}")
-    return None
-
-
-def buscar_usuario(nome):
-    conexao = criar_conexao()
-    if conexao:
-        try:
-            return conexao
-        except Error as e:
-            print(f"Erro ao conectar ao banco de dados: {e}")
     return None
 
 
@@ -55,19 +43,16 @@ def cadastrar_usuario(nome, senha, pontos=0, vitorias=0, derrotas=0, kills=0):
         return False
     cursor = None
     try:
-        senha_bytes = senha.encode('utf-8')
-        salt = bcrypt.gensalt()
-        senha_criptografada = bcrypt.hashpw(senha_bytes, salt)
-
         cursor = conexao.cursor()
         comando_sql = """
             INSERT INTO dados_cadastro (nome, senha, pontos, vitorias, derrotas, kills)
             VALUES (%s, %s, %s, %s, %s, %s)
         """
-        valores = (nome, senha_criptografada.decode('utf-8'), pontos, vitorias, derrotas, kills)
+        
+        valores = (nome, senha, pontos, vitorias, derrotas, kills)
         cursor.execute(comando_sql, valores)
         conexao.commit()
-        print("Usuário cadastrado com sucesso e senha criptografada!")
+        print("Usuário cadastrado com sucesso!")
         return True
     except Error as e:
         print(f"Erro ao cadastrar usuário: {e}")
@@ -84,10 +69,10 @@ def verificar_login(nome, senha):
         print("Usuário não encontrado!")
         return False
 
-    senha_armazenada = usuario[2].encode('utf-8')
-    senha_digitada = senha.encode('utf-8')
+    senha_armazenada = usuario[2]
     
-    if bcrypt.checkpw(senha_digitada, senha_armazenada):
+    
+    if senha_armazenada == senha:
         print(f"Login bem-sucedido! Bem-vindo de volta, {nome}!")
         return True
     else:
@@ -159,21 +144,7 @@ def registrar_derrota(nome):
             conexao.close()
 
 
-
 if __name__ == "__main__":
-    print("--- Testando Sistema do Jogo ---")
-    escolha = input("Deseja (1) Cadastrar ou (2) Logar? Digite 1 ou 2: ")
-    
-    if escolha == "1":
-        n = input("Nome: ")
-        s = input("Senha: ")
-        cadastrar_usuario(n, s)
-    elif escolha == "2":
-        n = input("Nome: ")
-        s = input("Senha: ")
-        if verificar_login(n, s):
-            registrar_kill(n)
-            adicionar_pontos(n, 100)
     print("--- Testando Sistema do Jogo ---")
     escolha = input("Deseja (1) Cadastrar ou (2) Logar? Digite 1 ou 2: ")
     
