@@ -29,6 +29,7 @@ participantes_partida = set()
 jogadores_mortos = set()
 jogadores_finalizados = set()
 abates_partida = {}
+pontuação = {}
 
 def limpar_tokens_expirados():
     agora = time.monotonic()
@@ -125,6 +126,8 @@ def registrar_morte(addr_cli, id_atacante=None):
 
         jogadores_mortos.add(addr_cli)
         jogadores_finalizados.add(addr_cli)
+        pontuacao_eliminacao = len(jogadores_mortos)
+        pontuação[addr_cli] = pontuacao_eliminacao
         sobreviventes = participantes_partida - jogadores_mortos - jogadores_finalizados
         vencedor = (
             next(iter(sobreviventes))
@@ -135,15 +138,39 @@ def registrar_morte(addr_cli, id_atacante=None):
             jogadores_finalizados.add(vencedor)
         nome_atacante = gamers.get(atacante) if atacante is not None else None
         nome_vencedor = gamers.get(vencedor) if vencedor is not None else None
+        pontos_vencedor = sum(pontuação.values()) + 10 if vencedor is not None else 0
 
     if nome_atacante is not None:
         Banco.registrar_kill(nome_atacante)
     if nome_morto is not None:
         Banco.registrar_derrota(nome_morto)
+        Banco.adicionar_pontos(nome_morto, pontuacao_eliminacao)
         enviar_resumo(addr_cli, "DERROTA")
     if vencedor is not None and nome_vencedor is not None:
         Banco.registrar_vitoria(nome_vencedor)
+        Banco.adicionar_pontos(nome_vencedor, pontos_vencedor)
         enviar_resumo(vencedor, "VITORIA")
+    return True
+
+def liberar_nova_partida():
+    global partida_iniciada, participantes_partida
+    global jogadores_mortos, jogadores_finalizados, abates_partida
+    with tokens_lock:
+        if (
+            not partida_iniciada
+            or not participantes_partida
+            or not participantes_partida.issubset(jogadores_finalizados)
+        ):
+            return False
+
+        partida_iniciada = False
+        participantes_partida = set()
+        jogadores_mortos = set()
+        jogadores_finalizados = set()
+        abates_partida = {}
+        itens[:] = [False] * len(itens)
+
+    print("Partida encerrada. Digite 'start' para iniciar outra.")
     return True
 
 def player_out(addr_cli, token):
@@ -169,6 +196,8 @@ def player_out(addr_cli, token):
                 del tokens_ativos[addr_cli]
                 del ids_ativos[addr_cli]
     s.sendto(str(status).encode('utf-8'), addr_cli)
+    if status == 200 and registrar_derrota:
+        liberar_nova_partida()
     return status
 
 def iniciar_partida():
@@ -187,6 +216,7 @@ def iniciar_partida():
         jogadores_mortos = set()
         jogadores_finalizados = set()
         abates_partida = {endereco: 0 for endereco in jogadores}
+        pontuação.clear()
     for endereco in jogadores:
         s.sendto(b"START", endereco)
     print("Partida iniciada.")
@@ -194,11 +224,14 @@ def iniciar_partida():
 def comandos_servidor():
     while True:
         try:
-            comando = input("start para iniciar a partida: ").strip().lower()
+            comando = input("start para iniciar a partida e exit para desligar: ").strip().lower()
         except EOFError:
             return
         if comando == "start":
             iniciar_partida()
+        if comando == "exit":
+            print("Desligando servidor...")
+            os._exit(0)
         elif comando:
             print("Comando desconhecido")
 
@@ -335,6 +368,7 @@ while True:
                 for endereco in jogadores:
                     if endereco != addr_cli:
                         s.sendto(mensagem, endereco)
+                liberar_nova_partida()
             continue
 
         if tipo == "KILL":
@@ -362,6 +396,7 @@ while True:
                 for endereco in jogadores:
                     if endereco != addr_cli:
                         s.sendto(mensagem, endereco)
+                liberar_nova_partida()
             continue
 
         mensagem = f"{tipo}:{nome}:{conteudo}".encode('utf-8')
