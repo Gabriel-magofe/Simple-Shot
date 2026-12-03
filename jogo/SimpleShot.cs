@@ -539,7 +539,7 @@ class SimpleShot
     static string pontos_totais = "0";
     static string vitorias = "0";
 
-    static string ip = "127.0.0.1";
+    static string ip = "10.125.231.193";
     static int porta = 5006;
     static RedeUDP rede = new(ip, 5005);
 
@@ -1017,7 +1017,7 @@ class SimpleShot
             
             while (!Raylib.WindowShouldClose() && jojo.vida > 0 && em_partida)
             {
-                if (vivos > 2)
+                if (vivos >= 3)
                 {
                     TrocarM(ref music_act, partM);
                     Raylib.UpdateMusicStream(music_act);
